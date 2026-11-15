@@ -27,6 +27,7 @@ export interface SearchResult {
   filename: string;
   page_number: number;
   chunk_index: number;
+  retrieval_path: "wiki" | "vector";
 }
 
 interface SearchResponse {

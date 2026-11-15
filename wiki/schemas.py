@@ -64,6 +64,8 @@ class SearchResult(BaseModel):
     filename: str
     page_number: int
     chunk_index: int
+    # "wiki" = surfaced by page navigation, "vector" = filled in by dense search.
+    retrieval_path: str = "wiki"
 
 
 class SearchResponse(BaseModel):

@@ -276,6 +276,7 @@ def search_documents(request: SearchRequest) -> SearchResponse:
             "filename": str(chunk.get("filename", "")),
             "page_number": int(chunk.get("page_number", 0)),
             "chunk_index": int(chunk.get("chunk_index", 0)),
+            "retrieval_path": str(chunk.get("retrieval_path", "wiki")),
         }
         for chunk in chunks
     ])

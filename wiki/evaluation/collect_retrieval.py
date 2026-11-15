@@ -102,6 +102,7 @@ def _safe_search_results(response: dict[str, Any], document_id: str) -> list[dic
             "document_id": document_id,
             "page_number": item["page_number"],
             "chunk_index": item["chunk_index"],
+            "retrieval_path": str(item.get("retrieval_path", "wiki")),
             "_has_text": bool(item["text"].strip()),
         }
         score = item.get("score")
@@ -123,7 +124,11 @@ def _failure(case_id: str, error: CollectionError) -> dict[str, Any]:
 def _result(case_id: str, document_id: str, retrieval: list[dict[str, Any]]) -> dict[str, Any]:
     safe_retrieval = []
     for item in retrieval:
-        record = {key: item[key] for key in ("rank", "document_id", "page_number", "chunk_index", "score") if key in item}
+        record = {
+            key: item[key]
+            for key in ("rank", "document_id", "page_number", "chunk_index", "score", "retrieval_path")
+            if key in item
+        }
         safe_retrieval.append(record)
     return {
         "case_id": case_id,
@@ -153,7 +158,12 @@ def collect_baselines(
     failures: list[dict[str, Any]] = []
     for case in dataset["cases"]:
         case_id = case["case_id"]
-        if case.get("document_id") != document_id:
+        # document_fixture cases carry no dataset-level id; the runtime
+        # --document-id is what we query, and _safe_search_results enforces
+        # document isolation per result. Only enforce a mismatch when a case
+        # actually pins a document_id.
+        case_document_id = case.get("document_id")
+        if case_document_id is not None and case_document_id != document_id:
             failures.append(_failure(case_id, CollectionError("dataset_document_id_mismatch")))
             continue
         try:
@@ -232,7 +242,8 @@ def main() -> int:
         return 2
     try:
         dataset = load_dataset(args.dataset)
-        if any(case.get("document_id") != args.document_id for case in dataset["cases"]):
+        pinned = [case for case in dataset["cases"] if case.get("document_id") is not None]
+        if pinned and any(case.get("document_id") != args.document_id for case in pinned):
             raise CollectionError("dataset_document_id_mismatch")
         collection = collect_baselines(dataset, base_url=args.base_url, document_id=args.document_id)
     except (ValueError, CollectionError) as exc:

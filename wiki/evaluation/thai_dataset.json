@@ -1,0 +1,97 @@
+{
+  "dataset_version": 1,
+  "name": "sea-lex-thai-llm-wiki-golden-v1",
+  "illustrative": false,
+  "description": "Golden retrieval set for the LLM Wiki workspace, labeled against the self-authored Thai fixture 'SEA-LEX' (wiki/evaluation/fixture/sea_lex_paper.pdf). The fixture has one topic per physical page and one chunk per page, so every expected_support.pages label is exact by construction: page N is chunk N-1. Labels were verified by regenerating the fixture and checking the extracted text of each cited page. document_fixture names the committed PDF; at collection time it is uploaded to the local API and the resulting document_id is recorded in the trace.",
+  "document_fixture": "wiki/evaluation/fixture/sea_lex_paper.pdf",
+  "cases": [
+    {
+      "case_id": "sea-lex-overview-th",
+      "question": "SEA-LEX คืออะไร และครอบคลุมงานอะไรบ้าง",
+      "document_fixture": "wiki/evaluation/fixture/sea_lex_paper.pdf",
+      "expected_answer": "เบนช์มาร์กประเมินโมเดลภาษาหลายภาษาในเอเชียตะวันออกเฉียงใต้ ครอบคลุม 12 ภาษาและ 5 งาน (แปล สรุปความ ความรู้ภาษา ให้เหตุผล สร้างข้อความ)",
+      "expected_support": { "pages": [1] },
+      "answerable": true,
+      "language": "th",
+      "category": "overview",
+      "label_status": "verified_fixture_page"
+    },
+    {
+      "case_id": "sea-lex-language-groups-th",
+      "question": "SEA-LEX แบ่งภาษาออกเป็นกี่กลุ่ม และมีภาษารายการใดบ้าง",
+      "document_fixture": "wiki/evaluation/fixture/sea_lex_paper.pdf",
+      "expected_answer": "สองกลุ่ม: ทรัพยากรสูง (ไทย อังกฤษ อินโดนีเซีย) และทรัพยากรต่ำ 9 ภาษา (เมียนมา เขมร ลาว มาเลเซีย บรูไน ฟิลิปปินส์ เวียดนาม ชวา บาหลี)",
+      "expected_support": { "pages": [3] },
+      "answerable": true,
+      "language": "th",
+      "category": "specific_factual",
+      "label_status": "verified_fixture_page"
+    },
+    {
+      "case_id": "sea-lex-architecture-th",
+      "question": "สถาปัตยกรรมของระบบการประเมินทำงานอย่างไร",
+      "document_fixture": "wiki/evaluation/fixture/sea_lex_paper.pdf",
+      "expected_answer": "สองขั้นตอน: เลือก passages ด้วยเวกเตอร์ แล้วจัดอันดับแบบสองขั้นและผสานผลลัพธ์ (fusion)",
+      "expected_support": { "pages": [4] },
+      "answerable": true,
+      "language": "th",
+      "category": "architecture",
+      "label_status": "verified_fixture_page"
+    },
+    {
+      "case_id": "sea-lex-metrics-th",
+      "question": "ผลการทดลองรายงานค่า recall และ precision เท่าใด",
+      "document_fixture": "wiki/evaluation/fixture/sea_lex_paper.pdf",
+      "expected_answer": "recall 0.84, precision 0.79 สำหรับโมเดลขนาด 7B",
+      "expected_support": { "pages": [5] },
+      "answerable": true,
+      "language": "th",
+      "category": "specific_factual",
+      "label_status": "verified_fixture_page"
+    },
+    {
+      "case_id": "sea-lex-conclusion-th",
+      "question": "บทสรุปเสนออะไรบ้าง และข้อจำกัดคืออะไร",
+      "document_fixture": "wiki/evaluation/fixture/sea_lex_paper.pdf",
+      "expected_answer": "เสนอ SEA-LEX เป็นชุดประเมินหลายภาษา 12 ภาษา 5 งาน; ข้อจำกัดคือยังไม่มีภาษาถิ่นและการประเมินเชิงความหมายต้องทำโดยมนุษย์",
+      "expected_support": { "pages": [6] },
+      "answerable": true,
+      "language": "th",
+      "category": "overview",
+      "label_status": "verified_fixture_page"
+    },
+    {
+      "case_id": "sea-lex-name-en",
+      "question": "What is SEA-LEX a benchmark for?",
+      "document_fixture": "wiki/evaluation/fixture/sea_lex_paper.pdf",
+      "expected_answer": "A multilingual benchmark for evaluating language models in Southeast Asia, covering 12 languages and 5 tasks",
+      "expected_support": { "pages": [1] },
+      "answerable": true,
+      "language": "en",
+      "category": "overview",
+      "label_status": "verified_fixture_page"
+    },
+    {
+      "case_id": "sea-lex-metrics-en",
+      "question": "What recall and precision did the 7B model report?",
+      "document_fixture": "wiki/evaluation/fixture/sea_lex_paper.pdf",
+      "expected_answer": "recall 0.84 and precision 0.79",
+      "expected_support": { "pages": [5] },
+      "answerable": true,
+      "language": "en",
+      "category": "specific_factual",
+      "label_status": "verified_fixture_page"
+    },
+    {
+      "case_id": "sea-lex-authors-unanswerable-th",
+      "question": "ผู้เขียนของงานวิจัย SEA-LEX คือใคร",
+      "document_fixture": "wiki/evaluation/fixture/sea_lex_paper.pdf",
+      "answer_criteria": "ตอบว่าเอกสารไม่ระบุชื่อผู้เขียน; ห้ามอ้างชื่อใด ๆ",
+      "expected_support": null,
+      "answerable": false,
+      "language": "th",
+      "category": "unanswerable_metadata_authors",
+      "label_status": "verified_fixture_absence"
+    }
+  ]
+}

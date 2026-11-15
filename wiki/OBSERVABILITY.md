@@ -91,11 +91,36 @@ the evaluator on them:
   --markdown-out wiki\data\eval\report.md
 ```
 
-### Collecting a real retrieval trace
+### The real Thai golden set and committed baseline
+
+`wiki/evaluation/` ships a reproducible, human-verifiable **real** golden set
+(`illustrative: false`) over a self-authored 6-page Thai fixture PDF
+(`evaluation/fixture/sea_lex_paper.pdf`, one topic per page so each label maps
+1:1 to a page). The cases in `evaluation/thai_dataset.json` are keyed by
+`document_fixture` (no UUID in the labels), and a committed baseline
+(`evaluation/real_retrieval_baseline/`) records the measured retrieval:
+`page_hit_rate_at_k = 1.000 (7/7)`, with the **wiki** path on top.
+
+To regenerate the baseline (needs the embeddings endpoint for the vector half of
+`/search`; no LLM/chat, no Qdrant client) from the repository root:
+
+```powershell
+.\wiki\.venv\Scripts\python.exe -m wiki.evaluation.run_baseline
+.\wiki\.venv\Scripts\python.exe -m wiki.evaluation.evaluator `
+  --dataset wiki\evaluation\thai_dataset.json `
+  --trace wiki\evaluation\real_retrieval_baseline\retrieval_trace.json `
+  --json-out wiki\data\eval\report.json --markdown-out wiki\data\eval\report.md
+```
+
+`POST /search` returns `retrieval_path` per result (`wiki` vs `vector`), and the
+collector records the real per-result path rather than a single hard-coded one.
+
+### Collecting a trace for an arbitrary uploaded document
 
 While the local API is running, `collect_retrieval.py` queries only
 `GET /health` and `POST /search` (read-only, no `/chat`, no LLM, no local
-Qdrant client) and discards passage text, keeping only page/chunk/rank/score:
+Qdrant client) and discards passage text, keeping only page/chunk/rank/score and
+the retrieval path:
 
 ```powershell
 .\wiki\.venv\Scripts\python.exe -m wiki.evaluation.collect_retrieval `
@@ -104,9 +129,6 @@ Qdrant client) and discards passage text, keeping only page/chunk/rank/score:
   --base-url http://127.0.0.1:8000 `
   --output-dir wiki\data\eval\baseline
 ```
-
-Before interpreting any scores, replace the illustrative labels with
-human-verified `expected_support` for a real uploaded document.
 
 ## 4. Running the LLMOps tests
 

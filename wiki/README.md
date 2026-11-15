@@ -101,6 +101,14 @@ interpretation limits.
 - `evaluation/collect_retrieval.py` — read-only `/search` trace collector (no LLM).
 - `evaluation/example_dataset.json`, `evaluation/example_trace.json` — illustrative
   (non-ground-truth) inputs for the evaluator.
+- `evaluation/fixture/sea_lex_paper.pdf` + `make_fixture.py` — a self-authored Thai
+  fixture (one topic per page), regenerated deterministically.
+- `evaluation/thai_dataset.json` — the **real** golden set (page-labelled,
+  `illustrative: false`) over the fixture, keyed by `document_fixture`.
+- `evaluation/run_baseline.py` — boots the real API in-process and collects a
+  reproducible baseline (real embeddings, no LLM/chat, no Qdrant client).
+  Committed baseline in `evaluation/real_retrieval_baseline/`
+  (`page_hit_rate_at_k = 1.000`, wiki path on top).
 
 ## Running tests
 

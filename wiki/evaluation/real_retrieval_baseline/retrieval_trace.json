@@ -1,0 +1,449 @@
+{
+  "trace_version": 1,
+  "retrieval_path": "wiki_search_top10",
+  "source_endpoint": "POST /search",
+  "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+  "results": [
+    {
+      "case_id": "sea-lex-overview-th",
+      "selected_document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+      "retrieval_path": "wiki_search_top10",
+      "retrieval": [
+        {
+          "rank": 1,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 6,
+          "chunk_index": 5,
+          "score": 11.0,
+          "retrieval_path": "wiki"
+        },
+        {
+          "rank": 2,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 2,
+          "chunk_index": 1,
+          "score": 9.0,
+          "retrieval_path": "wiki"
+        },
+        {
+          "rank": 3,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 1,
+          "chunk_index": 0,
+          "score": 6.0,
+          "retrieval_path": "wiki"
+        },
+        {
+          "rank": 4,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 5,
+          "chunk_index": 4,
+          "score": 6.0,
+          "retrieval_path": "wiki"
+        },
+        {
+          "rank": 5,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 3,
+          "chunk_index": 2,
+          "score": 1.0,
+          "retrieval_path": "wiki"
+        },
+        {
+          "rank": 6,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 4,
+          "chunk_index": 3,
+          "score": 0.2719135806289113,
+          "retrieval_path": "vector"
+        }
+      ]
+    },
+    {
+      "case_id": "sea-lex-language-groups-th",
+      "selected_document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+      "retrieval_path": "wiki_search_top10",
+      "retrieval": [
+        {
+          "rank": 1,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 3,
+          "chunk_index": 2,
+          "score": 24.0,
+          "retrieval_path": "wiki"
+        },
+        {
+          "rank": 2,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 6,
+          "chunk_index": 5,
+          "score": 23.0,
+          "retrieval_path": "wiki"
+        },
+        {
+          "rank": 3,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 2,
+          "chunk_index": 1,
+          "score": 13.0,
+          "retrieval_path": "wiki"
+        },
+        {
+          "rank": 4,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 1,
+          "chunk_index": 0,
+          "score": 8.0,
+          "retrieval_path": "wiki"
+        },
+        {
+          "rank": 5,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 5,
+          "chunk_index": 4,
+          "score": 7.0,
+          "retrieval_path": "wiki"
+        },
+        {
+          "rank": 6,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 4,
+          "chunk_index": 3,
+          "score": 0.3129042750087565,
+          "retrieval_path": "vector"
+        }
+      ]
+    },
+    {
+      "case_id": "sea-lex-architecture-th",
+      "selected_document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+      "retrieval_path": "wiki_search_top10",
+      "retrieval": [
+        {
+          "rank": 1,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 4,
+          "chunk_index": 3,
+          "score": 138.0,
+          "retrieval_path": "wiki"
+        },
+        {
+          "rank": 2,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 6,
+          "chunk_index": 5,
+          "score": 39.0,
+          "retrieval_path": "wiki"
+        },
+        {
+          "rank": 3,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 2,
+          "chunk_index": 1,
+          "score": 8.0,
+          "retrieval_path": "wiki"
+        },
+        {
+          "rank": 4,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 1,
+          "chunk_index": 0,
+          "score": 4.0,
+          "retrieval_path": "wiki"
+        },
+        {
+          "rank": 5,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 5,
+          "chunk_index": 4,
+          "score": 0.4400510768749381,
+          "retrieval_path": "vector"
+        },
+        {
+          "rank": 6,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 3,
+          "chunk_index": 2,
+          "score": 0.3250631605669414,
+          "retrieval_path": "vector"
+        }
+      ]
+    },
+    {
+      "case_id": "sea-lex-metrics-th",
+      "selected_document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+      "retrieval_path": "wiki_search_top10",
+      "retrieval": [
+        {
+          "rank": 1,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 5,
+          "chunk_index": 4,
+          "score": 119.0,
+          "retrieval_path": "wiki"
+        },
+        {
+          "rank": 2,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 1,
+          "chunk_index": 0,
+          "score": 1.0,
+          "retrieval_path": "wiki"
+        },
+        {
+          "rank": 3,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 6,
+          "chunk_index": 5,
+          "score": 0.4268046029071061,
+          "retrieval_path": "vector"
+        },
+        {
+          "rank": 4,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 2,
+          "chunk_index": 1,
+          "score": 0.4089306702994624,
+          "retrieval_path": "vector"
+        },
+        {
+          "rank": 5,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 4,
+          "chunk_index": 3,
+          "score": 0.37417467047530795,
+          "retrieval_path": "vector"
+        },
+        {
+          "rank": 6,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 3,
+          "chunk_index": 2,
+          "score": 0.32875253225314605,
+          "retrieval_path": "vector"
+        }
+      ]
+    },
+    {
+      "case_id": "sea-lex-conclusion-th",
+      "selected_document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+      "retrieval_path": "wiki_search_top10",
+      "retrieval": [
+        {
+          "rank": 1,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 6,
+          "chunk_index": 5,
+          "score": 41.0,
+          "retrieval_path": "wiki"
+        },
+        {
+          "rank": 2,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 2,
+          "chunk_index": 1,
+          "score": 9.0,
+          "retrieval_path": "wiki"
+        },
+        {
+          "rank": 3,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 1,
+          "chunk_index": 0,
+          "score": 1.0,
+          "retrieval_path": "wiki"
+        },
+        {
+          "rank": 4,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 5,
+          "chunk_index": 4,
+          "score": 0.42600412307846947,
+          "retrieval_path": "vector"
+        },
+        {
+          "rank": 5,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 3,
+          "chunk_index": 2,
+          "score": 0.40101267610090574,
+          "retrieval_path": "vector"
+        },
+        {
+          "rank": 6,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 4,
+          "chunk_index": 3,
+          "score": 0.3767167060579508,
+          "retrieval_path": "vector"
+        }
+      ]
+    },
+    {
+      "case_id": "sea-lex-name-en",
+      "selected_document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+      "retrieval_path": "wiki_search_top10",
+      "retrieval": [
+        {
+          "rank": 1,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 2,
+          "chunk_index": 1,
+          "score": 9.0,
+          "retrieval_path": "wiki"
+        },
+        {
+          "rank": 2,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 5,
+          "chunk_index": 4,
+          "score": 6.0,
+          "retrieval_path": "wiki"
+        },
+        {
+          "rank": 3,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 6,
+          "chunk_index": 5,
+          "score": 6.0,
+          "retrieval_path": "wiki"
+        },
+        {
+          "rank": 4,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 1,
+          "chunk_index": 0,
+          "score": 1.0,
+          "retrieval_path": "wiki"
+        },
+        {
+          "rank": 5,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 3,
+          "chunk_index": 2,
+          "score": 1.0,
+          "retrieval_path": "wiki"
+        },
+        {
+          "rank": 6,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 4,
+          "chunk_index": 3,
+          "score": 0.29112733597403506,
+          "retrieval_path": "vector"
+        }
+      ]
+    },
+    {
+      "case_id": "sea-lex-metrics-en",
+      "selected_document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+      "retrieval_path": "wiki_search_top10",
+      "retrieval": [
+        {
+          "rank": 1,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 5,
+          "chunk_index": 4,
+          "score": 7.0,
+          "retrieval_path": "wiki"
+        },
+        {
+          "rank": 2,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 2,
+          "chunk_index": 1,
+          "score": 0.2502374490774409,
+          "retrieval_path": "vector"
+        },
+        {
+          "rank": 3,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 4,
+          "chunk_index": 3,
+          "score": 0.2494241219043557,
+          "retrieval_path": "vector"
+        },
+        {
+          "rank": 4,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 6,
+          "chunk_index": 5,
+          "score": 0.2472623241994931,
+          "retrieval_path": "vector"
+        },
+        {
+          "rank": 5,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 1,
+          "chunk_index": 0,
+          "score": 0.23746249942145686,
+          "retrieval_path": "vector"
+        },
+        {
+          "rank": 6,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 3,
+          "chunk_index": 2,
+          "score": 0.22881211603271542,
+          "retrieval_path": "vector"
+        }
+      ]
+    },
+    {
+      "case_id": "sea-lex-authors-unanswerable-th",
+      "selected_document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+      "retrieval_path": "wiki_search_top10",
+      "retrieval": [
+        {
+          "rank": 1,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 2,
+          "chunk_index": 1,
+          "score": 9.0,
+          "retrieval_path": "wiki"
+        },
+        {
+          "rank": 2,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 5,
+          "chunk_index": 4,
+          "score": 6.0,
+          "retrieval_path": "wiki"
+        },
+        {
+          "rank": 3,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 6,
+          "chunk_index": 5,
+          "score": 6.0,
+          "retrieval_path": "wiki"
+        },
+        {
+          "rank": 4,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 1,
+          "chunk_index": 0,
+          "score": 1.0,
+          "retrieval_path": "wiki"
+        },
+        {
+          "rank": 5,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 3,
+          "chunk_index": 2,
+          "score": 1.0,
+          "retrieval_path": "wiki"
+        },
+        {
+          "rank": 6,
+          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "page_number": 4,
+          "chunk_index": 3,
+          "score": 0.20122941517737997,
+          "retrieval_path": "vector"
+        }
+      ]
+    }
+  ],
+  "failed_cases": []
+}

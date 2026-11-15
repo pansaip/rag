@@ -1,8 +1,59 @@
-# hybrid — Hybrid RAG
+# Hybrid RAG
 
-Independent document-chat application using the Hybrid RAG approach.
+The Hybrid RAG application is an independent document-chat application combining dense vector retrieval with an evidence-linked knowledge graph and reciprocal rank fusion.
 
-- `frontend/` — single-page DocChat UI (planned)
-- `backend/` — API and hybrid retrieval logic (planned)
+## Structure
 
-The directories are intentionally empty in this initial scaffold.
+- `server.py` — FastAPI application providing document upload, deduplication, retrieval, PDF viewing, and Qwen-grounded chat endpoints (default port `8001`).
+- `pipeline.py` — Coordinates vector retrieval, graph retrieval, and rank fusion.
+- `graph/` — Deterministic entity-relation extraction (`extraction.py`), SQLite graph fact persistence (`store.py`), indexing (`indexing.py`), and entity-based graph chunk retrieval (`retrieval.py`).
+- `vector/` — FastEmbed / Qdrant vector indexing and retrieval adapter (`store.py`, `retrieval.py`).
+- `fusion/` — Reciprocal Rank Fusion (RRF) for merging and deduplicating ranked evidence candidates (`rank.py`).
+- `ingestion.py` — PDF text extraction and chunking with source metadata.
+- `app/` & `lib/` — Next.js document-chat UI with continuous PDF reader, inline citation markers, and document management.
+- `tests/` — Automated test suite covering fusion, graph extraction/store/retrieval, vector adapters, pipeline, FastAPI server endpoints, and frontend citation/reader logic.
+
+## Configuration
+
+Copy `.env.example` to `.env` in `hybrid/` and set:
+
+- `DASHSCOPE_API_KEY` or `QWEN_API_KEY`: Alibaba Cloud Model Studio API key.
+- `QWEN_BASE_URL`: OpenAI-compatible endpoint URL for Qwen models.
+- `QWEN_MODEL`: Model ID (e.g. `qwen3.8-max`).
+- `NEXT_PUBLIC_API_BASE_URL`: Backend URL for the frontend (default `http://127.0.0.1:8001`).
+
+## Running the Application
+
+### 1. Backend (FastAPI)
+
+Run from the **repository root** (the `hybrid` package must resolve):
+
+```powershell
+& .\hybrid\.venv\Scripts\python.exe -m uvicorn hybrid.server:app --port 8001 --reload
+```
+
+### 2. Frontend (Next.js)
+
+```powershell
+cd hybrid
+npm run dev
+```
+
+## Running Tests
+
+### Backend Unit Tests
+
+The tests import the `hybrid` package, so run them from the **repository root** (one
+directory above `hybrid/`), not from inside `hybrid/`:
+
+```powershell
+& .\hybrid\.venv\Scripts\python.exe -m unittest discover -s hybrid/tests -p "test_*.py"
+```
+
+### Frontend Tests
+
+```powershell
+cd hybrid
+npm test
+```
+

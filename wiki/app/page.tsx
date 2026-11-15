@@ -6,16 +6,19 @@ import {
   askQuestion,
   documentPdfUrl,
   deleteDocument,
+  fetchDocumentWiki,
   listDocuments,
   mergeIndexedDocuments,
   mergeUploadedDocument,
   saveOriginalPdf,
   uploadDocument,
   type AnswerCitation,
+  type DocumentWiki,
   type SessionDocument,
 } from "@/lib/api";
 import { citationNavigationTarget } from "@/lib/citations";
 import { AnswerPresentation } from "@/lib/answer_presentation";
+import { WikiPageView } from "./WikiPage";
 
 const PdfViewer = dynamic(() => import("./PdfViewer"), {
   ssr: false,
@@ -76,6 +79,10 @@ export default function Home() {
   const [deletingDocumentId, setDeletingDocumentId] = useState("");
   const [deleteError, setDeleteError] = useState("");
   const [citationTarget, setCitationTarget] = useState<ReturnType<typeof citationNavigationTarget> | null>(null);
+  const [wikiFor, setWikiFor] = useState<SessionDocument | null>(null);
+  const [wikiData, setWikiData] = useState<DocumentWiki | null>(null);
+  const [wikiLoading, setWikiLoading] = useState(false);
+  const [wikiError, setWikiError] = useState("");
 
   useEffect(() => {
     try {
@@ -230,6 +237,28 @@ export default function Home() {
     setCitationTarget(citationNavigationTarget(citation, crypto.randomUUID()));
   }
 
+  async function openWiki(document: SessionDocument) {
+    setWikiFor(document);
+    setWikiData(null);
+    setWikiError("");
+    setWikiLoading(true);
+    try {
+      const wiki = await fetchDocumentWiki(document.document_id);
+      setWikiData(wiki);
+    } catch (error) {
+      setWikiError(error instanceof Error ? error.message : "Could not load the wiki for this document.");
+    } finally {
+      setWikiLoading(false);
+    }
+  }
+
+  function closeWiki() {
+    setWikiFor(null);
+    setWikiData(null);
+    setWikiError("");
+    setWikiLoading(false);
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = question.trim();
@@ -281,6 +310,15 @@ export default function Home() {
             </select>
             <button type="button" onClick={() => uploadInput.current?.click()} disabled={uploading} className="flex shrink-0 items-center gap-2 rounded-lg bg-[#244a36] px-3 py-2 text-xs font-medium text-white transition hover:bg-[#183b29] disabled:opacity-60">
               <Icon name="upload" className="size-4" /><span className="hidden sm:inline">{uploading ? "Uploading…" : "Upload PDF"}</span><span className="sm:hidden">{uploading ? "…" : "Upload"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => { const doc = documents.find((d) => d.document_id === selectedDocumentId); if (doc) openWiki(doc); }}
+              disabled={!selectedDocumentId}
+              aria-label="Open the built wiki for the selected document"
+              className="flex shrink-0 items-center gap-1.5 rounded-lg border border-[#cfdacf] bg-[#f4f8f4] px-2.5 py-2 text-xs font-medium text-[#315a3d] transition hover:bg-[#e8f1e8] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Icon name="wiki" className="size-4" /><span>Wiki</span>
             </button>
             <button type="button" onClick={() => setManageDocumentsOpen(true)} className="shrink-0 rounded-lg border border-[#d6ddd4] bg-white px-2.5 py-2 text-xs font-medium text-[#42604a] hover:bg-[#f5f8f4]">Manage</button>
             <input ref={uploadInput} type="file" accept="application/pdf,.pdf" className="hidden" onChange={handleUpload} />
@@ -357,8 +395,24 @@ export default function Home() {
           <div className="flex items-start justify-between gap-4"><div><h2 id="manage-documents-title" className="text-lg font-semibold text-[#30332f]">Manage Documents</h2><p className="mt-1 text-xs text-[#858a82]">Deleting a document removes its indexed chunks and saved PDF.</p></div><button type="button" aria-label="Close document manager" disabled={Boolean(deleteTarget)} onClick={() => setManageDocumentsOpen(false)} className="rounded-lg px-3 py-1.5 text-sm text-[#666a62] hover:bg-[#f3f4f0] disabled:opacity-40">Close</button></div>
           {documentListLoading && documents.length === 0 && <p role="status" className="py-6 text-sm text-[#777a73]">Loading indexed documents…</p>}
           {!documentListLoading && documents.length === 0 && <p className="py-6 text-sm text-[#777a73]">No indexed documents are available.</p>}
-          <div className="mt-4 space-y-3">{documents.map((document) => <article key={document.document_id} className="rounded-xl border border-[#e5e8e2] p-3 sm:p-4"><div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start"><div className="min-w-0 space-y-1.5"><h3 className="break-words text-sm font-semibold text-[#363a35]">{document.filename}</h3><p className="break-all font-mono text-[11px] text-[#777a73]">{document.document_id}</p><p className="text-xs text-[#777a73]">{document.chunk_count} chunks · PDF {document.pdf_available ? "saved" : "not saved"}</p></div><button type="button" disabled={Boolean(deletingDocumentId)} onClick={() => { setDeleteTarget(document); setDeleteConfirmed(false); setDeleteError(""); }} className="self-start rounded-lg border border-[#e6c9c2] px-3 py-2 text-xs font-medium text-[#a64735] hover:bg-[#fff7f5] disabled:opacity-50">Delete</button></div></article>)}</div>
+          <div className="mt-4 space-y-3">{documents.map((document) => <article key={document.document_id} className="rounded-xl border border-[#e5e8e2] p-3 sm:p-4"><div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start"><div className="min-w-0 space-y-1.5"><h3 className="break-words text-sm font-semibold text-[#363a35]">{document.filename}</h3><p className="break-all font-mono text-[11px] text-[#777a73]">{document.document_id}</p><p className="text-xs text-[#777a73]">{document.chunk_count} chunks · PDF {document.pdf_available ? "saved" : "not saved"}</p></div><div className="flex shrink-0 items-center gap-2"><button type="button" onClick={() => { setManageDocumentsOpen(false); openWiki(document); }} className="rounded-lg border border-[#cfdacf] px-3 py-2 text-xs font-medium text-[#315a3d] hover:bg-[#f4f8f4]">Wiki</button><button type="button" disabled={Boolean(deletingDocumentId)} onClick={() => { setDeleteTarget(document); setDeleteConfirmed(false); setDeleteError(""); }} className="rounded-lg border border-[#e6c9c2] px-3 py-2 text-xs font-medium text-[#a64735] hover:bg-[#fff7f5] disabled:opacity-50">Delete</button></div></div></article>)}</div>
           {deleteTarget && <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4"><section role="alertdialog" aria-modal="true" aria-labelledby="delete-confirm-title" className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl"><h3 id="delete-confirm-title" className="text-base font-semibold text-[#30332f]">Confirm document deletion</h3><p className="mt-3 text-sm text-[#555a52]">Delete <strong className="break-words">{deleteTarget.filename}</strong> and its indexed chunks?</p><p className="mt-2 break-all font-mono text-xs text-[#777a73]">{deleteTarget.document_id}</p><label className="mt-4 flex items-start gap-2 text-sm leading-5 text-[#555a52]"><input type="checkbox" checked={deleteConfirmed} onChange={(event) => setDeleteConfirmed(event.target.checked)} className="mt-1 accent-[#315a3d]" />I confirm deletion of this exact document and its saved PDF.</label>{deleteError && <p role="alert" className="mt-3 rounded-lg bg-[#fff4f1] px-3 py-2 text-xs leading-5 text-[#a64735]">{deleteError}</p>}<div className="mt-5 flex justify-end gap-2"><button type="button" disabled={Boolean(deletingDocumentId)} onClick={() => { setDeleteTarget(null); setDeleteConfirmed(false); setDeleteError(""); }} className="rounded-lg border border-[#d9ddd7] px-3 py-2 text-xs font-medium text-[#555a52] disabled:opacity-50">Cancel</button><button type="button" disabled={!deleteConfirmed || Boolean(deletingDocumentId)} onClick={handleDeleteDocument} className="rounded-lg bg-[#a64735] px-3 py-2 text-xs font-semibold text-white disabled:opacity-40">{deletingDocumentId === deleteTarget.document_id ? "Deleting…" : "Delete document"}</button></div></section></div>}
+        </section>
+      </div>}
+      {wikiFor && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeWiki(); }}>
+        <section role="dialog" aria-modal="true" aria-labelledby="wiki-modal-title" className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+          <div className="flex items-start justify-between gap-4 border-b border-[#edeee9] px-5 py-4">
+            <div className="min-w-0">
+              <h2 id="wiki-modal-title" className="text-base font-semibold text-[#30332f]">Built wiki</h2>
+              <p className="mt-0.5 truncate text-xs text-[#858a82]">{wikiFor.filename} · {wikiFor.chunk_count} chunks</p>
+            </div>
+            <button type="button" aria-label="Close wiki" onClick={closeWiki} className="shrink-0 rounded-lg px-3 py-1.5 text-sm text-[#666a62] hover:bg-[#f3f4f0]">Close</button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto p-5">
+            {wikiLoading && <div className="flex items-center gap-3 py-8 text-sm text-[#777a73]"><span className="size-4 animate-spin rounded-full border-2 border-[#d7e2d7] border-t-[#4c7957]" />Loading the built wiki…</div>}
+            {wikiError && <p role="alert" className="flex gap-2 rounded-lg bg-[#fff4f1] px-3 py-2 text-sm leading-6 text-[#a64735]"><Icon name="alert" className="mt-1 size-4 shrink-0" />{wikiError}</p>}
+            {wikiData && !wikiLoading && <div lang="th" spellCheck={false}><WikiPageView wiki={wikiData} /></div>}
+          </div>
         </section>
       </div>}
     </main>

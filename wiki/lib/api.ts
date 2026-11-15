@@ -130,6 +130,53 @@ export function documentPdfUrl(documentId: string): string {
   return `${API_BASE_URL}/documents/${encodeURIComponent(documentId)}/pdf`;
 }
 
+export interface WikiPage {
+  page_number: number;
+  chunk_index: number;
+  title: string;
+  summary: string;
+  text: string;
+  terms: string[];
+  links: number[];
+}
+
+export interface DocumentWiki {
+  document_id: string;
+  page_count: number;
+  pages: WikiPage[];
+}
+
+export async function fetchDocumentWiki(documentId: string): Promise<DocumentWiki> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}/documents/${encodeURIComponent(documentId)}/wiki`, {
+      cache: "no-store",
+    });
+  } catch {
+    throw new Error("Could not reach the API. Check that FastAPI is running and CORS is enabled.");
+  }
+
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+  if (!response.ok) {
+    throw new Error(responseDetail(body, `Could not load the wiki (${response.status})`));
+  }
+  if (
+    !body || typeof body !== "object"
+    || !("document_id" in body) || typeof body.document_id !== "string"
+    || !("pages" in body) || !Array.isArray(body.pages)
+    || !body.pages.every((page) => page && typeof page === "object" && typeof (page as WikiPage).title === "string"
+        && Array.isArray((page as WikiPage).links))
+  ) {
+    throw new Error("The API returned an unexpected wiki response.");
+  }
+  return body as DocumentWiki;
+}
+
 export async function saveOriginalPdf(documentId: string, file: File): Promise<void> {
   let response: Response;
   try {

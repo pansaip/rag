@@ -123,6 +123,43 @@ class ServerApiTest(unittest.TestCase):
         self.assertEqual(self.client.post("/search", json={"question": "   "}).status_code, 422)
         self.assertEqual(self.client.post("/chat", json={"question": "   "}).status_code, 422)
 
+    def test_get_document_wiki_returns_titled_pages(self) -> None:
+        doc_id = str(uuid4())
+        mock_wiki_store = MagicMock()
+        mock_wiki_store.get_wiki.return_value = {
+            "document_id": doc_id,
+            "pages": [
+                {"page_number": 1, "chunk_index": 0, "title": "บทคัดย่อ", "summary": "สรุป",
+                 "text": "ตัวเต็ม", "terms": ["โมเดล"], "links": [1]},
+                {"page_number": 2, "chunk_index": 1, "title": "บทนำ", "summary": "",
+                 "text": "body", "terms": [], "links": [0]},
+            ],
+        }
+        with (
+            patch.object(server.vector_store, "indexed_document_exists", return_value=True),
+            patch.object(server, "WikiStore", return_value=mock_wiki_store),
+        ):
+            res = self.client.get(f"/documents/{doc_id}/wiki")
+        self.assertEqual(res.status_code, 200)
+        body = res.json()
+        self.assertEqual(body["document_id"], doc_id)
+        self.assertEqual(body["page_count"], 2)
+        self.assertEqual(body["pages"][0]["title"], "บทคัดย่อ")
+        self.assertEqual(body["pages"][0]["links"], [1])
+        self.assertEqual(body["pages"][1]["page_number"], 2)
+
+    def test_get_document_wiki_404_for_unknown_document(self) -> None:
+        doc_id = str(uuid4())
+        with (
+            patch.object(server.vector_store, "indexed_document_exists", return_value=False),
+            patch.object(server, "WikiStore"),
+        ):
+            res = self.client.get(f"/documents/{doc_id}/wiki")
+        self.assertEqual(res.status_code, 404)
+
+    def test_get_document_wiki_rejects_non_uuid(self) -> None:
+        self.assertEqual(self.client.get("/documents/not-a-uuid/wiki").status_code, 422)
+
     def test_chat_returns_answer_and_maps_service_errors(self) -> None:
         with patch.object(server, "answer_question", return_value={"answer": "ok", "citations": []}):
             res = self.client.post("/chat", json={"question": "What is the recall?"})

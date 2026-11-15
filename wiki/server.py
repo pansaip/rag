@@ -212,6 +212,32 @@ async def upload_document(file: UploadFile = File(...)) -> DocumentUploadRespons
     )
 
 
+@app.get("/documents/{document_id}/wiki")
+def get_document_wiki(document_id: str) -> dict[str, Any]:
+    """Return the document's built wiki: titled pages with interlinks."""
+    canonical_id = _document_uuid(document_id)
+    if not (vector_store.indexed_document_exists(canonical_id) or _pdf_path(canonical_id).is_file()):
+        raise HTTPException(status_code=404, detail="Document not found")
+    wiki = WikiStore().get_wiki(canonical_id)
+    pages = [
+        {
+            "page_number": int(page.get("page_number", 0)),
+            "chunk_index": int(page.get("chunk_index", 0)),
+            "title": str(page.get("title", "")),
+            "summary": str(page.get("summary", "")),
+            "text": str(page.get("text", "")),
+            "terms": [str(term) for term in page.get("terms", [])],
+            "links": [int(target) for target in page.get("links", [])],
+        }
+        for page in wiki.get("pages", [])
+    ]
+    return {
+        "document_id": canonical_id,
+        "page_count": len(pages),
+        "pages": pages,
+    }
+
+
 @app.get("/documents/{document_id}/pdf")
 def get_document_pdf(document_id: str) -> FileResponse:
     path = _pdf_path(document_id)

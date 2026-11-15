@@ -2,16 +2,16 @@
   "trace_version": 1,
   "retrieval_path": "wiki_search_top10",
   "source_endpoint": "POST /search",
-  "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+  "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
   "results": [
     {
       "case_id": "sea-lex-overview-th",
-      "selected_document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+      "selected_document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
       "retrieval_path": "wiki_search_top10",
       "retrieval": [
         {
           "rank": 1,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 6,
           "chunk_index": 5,
           "score": 11.0,
@@ -19,7 +19,7 @@
         },
         {
           "rank": 2,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 2,
           "chunk_index": 1,
           "score": 9.0,
@@ -27,7 +27,7 @@
         },
         {
           "rank": 3,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 1,
           "chunk_index": 0,
           "score": 6.0,
@@ -35,7 +35,7 @@
         },
         {
           "rank": 4,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 5,
           "chunk_index": 4,
           "score": 6.0,
@@ -43,7 +43,7 @@
         },
         {
           "rank": 5,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 3,
           "chunk_index": 2,
           "score": 1.0,
@@ -51,22 +51,22 @@
         },
         {
           "rank": 6,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 4,
           "chunk_index": 3,
-          "score": 0.2719135806289113,
+          "score": 0.2719135769657871,
           "retrieval_path": "vector"
         }
       ]
     },
     {
       "case_id": "sea-lex-language-groups-th",
-      "selected_document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+      "selected_document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
       "retrieval_path": "wiki_search_top10",
       "retrieval": [
         {
           "rank": 1,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 3,
           "chunk_index": 2,
           "score": 24.0,
@@ -74,7 +74,7 @@
         },
         {
           "rank": 2,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 6,
           "chunk_index": 5,
           "score": 23.0,
@@ -82,7 +82,7 @@
         },
         {
           "rank": 3,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 2,
           "chunk_index": 1,
           "score": 13.0,
@@ -90,7 +90,7 @@
         },
         {
           "rank": 4,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 1,
           "chunk_index": 0,
           "score": 8.0,
@@ -98,7 +98,7 @@
         },
         {
           "rank": 5,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 5,
           "chunk_index": 4,
           "score": 7.0,
@@ -106,22 +106,22 @@
         },
         {
           "rank": 6,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 4,
           "chunk_index": 3,
-          "score": 0.3129042750087565,
+          "score": 0.3129042707934201,
           "retrieval_path": "vector"
         }
       ]
     },
     {
       "case_id": "sea-lex-architecture-th",
-      "selected_document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+      "selected_document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
       "retrieval_path": "wiki_search_top10",
       "retrieval": [
         {
           "rank": 1,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 4,
           "chunk_index": 3,
           "score": 138.0,
@@ -129,7 +129,7 @@
         },
         {
           "rank": 2,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 6,
           "chunk_index": 5,
           "score": 39.0,
@@ -137,7 +137,7 @@
         },
         {
           "rank": 3,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 2,
           "chunk_index": 1,
           "score": 8.0,
@@ -145,7 +145,7 @@
         },
         {
           "rank": 4,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 1,
           "chunk_index": 0,
           "score": 4.0,
@@ -153,30 +153,30 @@
         },
         {
           "rank": 5,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 5,
           "chunk_index": 4,
-          "score": 0.4400510768749381,
+          "score": 0.44005107967827706,
           "retrieval_path": "vector"
         },
         {
           "rank": 6,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 3,
           "chunk_index": 2,
-          "score": 0.3250631605669414,
+          "score": 0.3250631519936229,
           "retrieval_path": "vector"
         }
       ]
     },
     {
       "case_id": "sea-lex-metrics-th",
-      "selected_document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+      "selected_document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
       "retrieval_path": "wiki_search_top10",
       "retrieval": [
         {
           "rank": 1,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 5,
           "chunk_index": 4,
           "score": 119.0,
@@ -184,7 +184,7 @@
         },
         {
           "rank": 2,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 1,
           "chunk_index": 0,
           "score": 1.0,
@@ -192,46 +192,46 @@
         },
         {
           "rank": 3,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 6,
           "chunk_index": 5,
-          "score": 0.4268046029071061,
+          "score": 0.42680458745607824,
           "retrieval_path": "vector"
         },
         {
           "rank": 4,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 2,
           "chunk_index": 1,
-          "score": 0.4089306702994624,
+          "score": 0.40893066415336365,
           "retrieval_path": "vector"
         },
         {
           "rank": 5,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 4,
           "chunk_index": 3,
-          "score": 0.37417467047530795,
+          "score": 0.37417466543455824,
           "retrieval_path": "vector"
         },
         {
           "rank": 6,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 3,
           "chunk_index": 2,
-          "score": 0.32875253225314605,
+          "score": 0.32875252358252316,
           "retrieval_path": "vector"
         }
       ]
     },
     {
       "case_id": "sea-lex-conclusion-th",
-      "selected_document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+      "selected_document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
       "retrieval_path": "wiki_search_top10",
       "retrieval": [
         {
           "rank": 1,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 6,
           "chunk_index": 5,
           "score": 41.0,
@@ -239,7 +239,7 @@
         },
         {
           "rank": 2,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 2,
           "chunk_index": 1,
           "score": 9.0,
@@ -247,7 +247,7 @@
         },
         {
           "rank": 3,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 1,
           "chunk_index": 0,
           "score": 1.0,
@@ -255,38 +255,38 @@
         },
         {
           "rank": 4,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 5,
           "chunk_index": 4,
-          "score": 0.42600412307846947,
+          "score": 0.4260041257923234,
           "retrieval_path": "vector"
         },
         {
           "rank": 5,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 3,
           "chunk_index": 2,
-          "score": 0.40101267610090574,
+          "score": 0.4010126655244708,
           "retrieval_path": "vector"
         },
         {
           "rank": 6,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 4,
           "chunk_index": 3,
-          "score": 0.3767167060579508,
+          "score": 0.37671670098295607,
           "retrieval_path": "vector"
         }
       ]
     },
     {
       "case_id": "sea-lex-name-en",
-      "selected_document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+      "selected_document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
       "retrieval_path": "wiki_search_top10",
       "retrieval": [
         {
           "rank": 1,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 2,
           "chunk_index": 1,
           "score": 9.0,
@@ -294,7 +294,7 @@
         },
         {
           "rank": 2,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 5,
           "chunk_index": 4,
           "score": 6.0,
@@ -302,7 +302,7 @@
         },
         {
           "rank": 3,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 6,
           "chunk_index": 5,
           "score": 6.0,
@@ -310,7 +310,7 @@
         },
         {
           "rank": 4,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 1,
           "chunk_index": 0,
           "score": 1.0,
@@ -318,7 +318,7 @@
         },
         {
           "rank": 5,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 3,
           "chunk_index": 2,
           "score": 1.0,
@@ -326,22 +326,22 @@
         },
         {
           "rank": 6,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 4,
           "chunk_index": 3,
-          "score": 0.29112733597403506,
+          "score": 0.29112733205207,
           "retrieval_path": "vector"
         }
       ]
     },
     {
       "case_id": "sea-lex-metrics-en",
-      "selected_document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+      "selected_document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
       "retrieval_path": "wiki_search_top10",
       "retrieval": [
         {
           "rank": 1,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 5,
           "chunk_index": 4,
           "score": 7.0,
@@ -349,54 +349,54 @@
         },
         {
           "rank": 2,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 2,
           "chunk_index": 1,
-          "score": 0.2502374490774409,
+          "score": 0.2502374453164513,
           "retrieval_path": "vector"
         },
         {
           "rank": 3,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 4,
           "chunk_index": 3,
-          "score": 0.2494241219043557,
+          "score": 0.24942411854420177,
           "retrieval_path": "vector"
         },
         {
           "rank": 4,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 6,
           "chunk_index": 5,
-          "score": 0.2472623241994931,
+          "score": 0.24726231524819062,
           "retrieval_path": "vector"
         },
         {
           "rank": 5,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 1,
           "chunk_index": 0,
-          "score": 0.23746249942145686,
+          "score": 0.23738529355140764,
           "retrieval_path": "vector"
         },
         {
           "rank": 6,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 3,
           "chunk_index": 2,
-          "score": 0.22881211603271542,
+          "score": 0.22881210999795246,
           "retrieval_path": "vector"
         }
       ]
     },
     {
       "case_id": "sea-lex-authors-unanswerable-th",
-      "selected_document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+      "selected_document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
       "retrieval_path": "wiki_search_top10",
       "retrieval": [
         {
           "rank": 1,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 2,
           "chunk_index": 1,
           "score": 9.0,
@@ -404,7 +404,7 @@
         },
         {
           "rank": 2,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 5,
           "chunk_index": 4,
           "score": 6.0,
@@ -412,7 +412,7 @@
         },
         {
           "rank": 3,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 6,
           "chunk_index": 5,
           "score": 6.0,
@@ -420,7 +420,7 @@
         },
         {
           "rank": 4,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 1,
           "chunk_index": 0,
           "score": 1.0,
@@ -428,7 +428,7 @@
         },
         {
           "rank": 5,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 3,
           "chunk_index": 2,
           "score": 1.0,
@@ -436,10 +436,10 @@
         },
         {
           "rank": 6,
-          "document_id": "31c8ecc7-f708-46c4-b72e-96722e10b7c7",
+          "document_id": "2df6824a-3adc-4ea0-9359-3cabd229c5e9",
           "page_number": 4,
           "chunk_index": 3,
-          "score": 0.20122941517737997,
+          "score": 0.20122941246648818,
           "retrieval_path": "vector"
         }
       ]

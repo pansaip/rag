@@ -22,10 +22,12 @@ acceptance criterion.
 - Retrieval is now Thai-capable too (P0 below): the wiki shares one
   multilingual unit space (Latin words + Thai character n-grams) between
   build and navigation, so Thai questions rank relevant pages with real
-  scores. Backend tests: **vani 86 / hybrid 22 / wiki 73**.
+  scores. Backend tests: **vani 86 / hybrid 22 / wiki 76**.
 - The wiki is now measured on a **real Thai golden set** (P1 below): the
   offline evaluator reports `page_hit_rate_at_k = 1.000 (7/7)` on the
   committed baseline, with the wiki path on top.
+- Multi-document retrieval is now order-independent: per-document rankings
+  are fused with RRF when no `document_id` is pinned (P1 cross-document item).
 
 ---
 
@@ -124,23 +126,25 @@ The illustrative set is kept for quick offline runs.
 
 ---
 
-## P1 — Cross-document ranking when no `document_id` is pinned
+## P1 — Cross-document ranking when no `document_id` is pinned — ✅ DONE (2026-07-08)
 
-**Problem.** `pipeline.retrieve_wiki` (`pipeline.py:48`) loops over documents and
-`extend`s their pages, then truncates with `ranked_pages[: top_k * 2]`. The wiki
-`_score` from `navigate_wiki` is only meaningful *within* one document, so when
-multiple documents are uploaded and the question is broad, the top-N is biased
-toward whichever documents appear first in `list_document_ids()` order rather
-than being ranked *across* documents by relevance.
+**Resolution.** `retrieve_wiki` now collects a *separate* per-document navigation
+ranking and, when more than one document is considered, fuses them with
+reciprocal-rank fusion (`_reciprocal_rank_fuse`, `RRF_K=60` — the same technique
+`hybrid/fusion/rank.py` uses) instead of concatenating in `list_document_ids()`
+order and truncating. A page ranked highly in two documents outranks a page ranked
+highly in only one, so the global top is order-independent. For a single document
+(fine-tuned or not) RRF is a no-op and the navigated page order is preserved.
+Per-document navigation is capped at `MAX_PER_DOC_PAGES=12` so a long document
+cannot dominate the global top.
 
-**Change.** Compute a cross-document comparable score (e.g. normalize each doc's
-page scores, or run vector+wiki jointly and RRF-fuse like `hybrid/fusion/rank.py`
-already does) so the best pages win regardless of document order.
-
-**Acceptance.** A test with two documents where the relevant page is in the
-second-listed document still ranks it in the top results.
-
-**Effort.** M.
+**Acceptance (met).** A genuine regression test in `tests/test_pipeline.py`
+(`CrossDocumentTest`): a strong page in the **second-listed** document plus two
+weaker pages in the first-listed one — under the old concat-then-truncate logic the
+first document's three pages fill the window and the second document's strong page
+is dropped purely by list order; under RRF both strong pages make the top-2.
+Also verified: a page relevant in both documents outranks a single-document page,
+and single-document order is preserved. 3 new tests; suite **76** OK.
 
 ---
 
@@ -221,10 +225,9 @@ vowels; accessibility tree exposes the answer as Thai.
 2. ~~**P1 real Thai golden set**~~ — ✅ done (2026-07-08). The offline evaluator
    now measures the wiki on a real Thai fixture (page_hit_rate 1.0, wiki path on
    top), with the baseline committed and guarded by offline tests.
-3. **P1 cross-doc ranking** — next correctness win: once multiple documents are
-   uploaded and no `document_id` is pinned, rank pages across documents by
-   relevance (currently biased by `list_document_ids()` order). The committed
-   golden set makes any regression here measurable.
+3. ~~**P1 cross-doc ranking**~~ — ✅ done (2026-07-08). Per-document rankings are
+   fused with RRF when no `document_id` is pinned (order-independent), guarded by
+   a regression test that fails under the old concat-then-truncate logic.
 4. **P2** items in any order; P2 monitoring pairs well with the LLMOps already
    in place.
 5. **Housekeeping** anytime.

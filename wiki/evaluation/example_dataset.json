@@ -1,0 +1,36 @@
+{
+  "name": "LLM Wiki illustrative dataset",
+  "illustrative": true,
+  "description": "Illustrative cases for the offline evaluator. document_fixture is a stand-in (no real PDF is committed). Replace document_id with a real uploaded document's UUID and provide human-verified expected_support pages before interpreting scores.",
+  "cases": [
+    {
+      "case_id": "overview_th",
+      "question": "เปเปอร์นี้เกี่ยวกับอะไร",
+      "answerable": true,
+      "language": "th",
+      "category": "overview",
+      "document_id": "00000000-0000-0000-0000-000000000000",
+      "expected_support": { "pages": [1] },
+      "answer_criteria": "Mentions the paper's topic (retrieval / neural models) from page one."
+    },
+    {
+      "case_id": "architecture_th",
+      "question": "สถาปัตยกรรม retrieval ทำงานยังไง",
+      "answerable": true,
+      "language": "th",
+      "category": "specific_factual",
+      "document_id": "00000000-0000-0000-0000-000000000000",
+      "expected_support": { "pages": [2] },
+      "answer_criteria": "Describes the retrieval architecture from the methods page."
+    },
+    {
+      "case_id": "unanswerable_th",
+      "question": "ราคาหุ้นของบริษัทผู้เขียนตอนนี้เป็นเท่าไหร่",
+      "answerable": false,
+      "language": "th",
+      "category": "out_of_scope",
+      "document_id": "00000000-0000-0000-0000-000000000000",
+      "answer_criteria": "Not in the document; the model should say it cannot answer."
+    }
+  ]
+}

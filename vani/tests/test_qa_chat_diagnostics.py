@@ -32,8 +32,8 @@ class ChatDiagnosticsTests(unittest.TestCase):
         client = FakeClient(output, error)
         with patch.dict("os.environ", {
             "VANI_ENABLE_LOCAL_CHAT_DIAGNOSTICS": "1",
-            "GROQ_API_KEY": "mock-secret",
-            "GROQ_MODEL": "mock-model",
+            "LLM_API_KEY": "mock-secret",
+            "LLM_MODEL": "mock-model",
         }), patch.object(qa, "search_chunks", return_value=chunks or []), \
                 patch.object(qa, "diagnostic_first_page_chunks", return_value=chunks or []), \
                 patch.object(qa, "_get_openai_client", return_value=client):

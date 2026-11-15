@@ -57,7 +57,7 @@ class DocumentIntentTests(unittest.TestCase):
         with patch.object(qa, "diagnostic_first_page_chunks", return_value=first_page) as first, \
                 patch.object(qa, "search_chunks") as search, \
                 patch.object(qa, "_get_openai_client", return_value=client), \
-                patch.dict("os.environ", {"GROQ_API_KEY": "mock", "GROQ_MODEL": "mock-model"}):
+                patch.dict("os.environ", {"LLM_API_KEY": "mock", "LLM_MODEL": "mock-model"}):
             result = qa.answer_question("ใครเขียนเปเปอร์นี้", DOCUMENT_ID)
 
         first.assert_called_once_with(DOCUMENT_ID)
@@ -74,7 +74,7 @@ class DocumentIntentTests(unittest.TestCase):
         with patch.object(qa, "diagnostic_first_page_chunks", return_value=first_page) as first, \
                 patch.object(qa, "search_chunks", return_value=vector_results) as search, \
                 patch.object(qa, "_get_openai_client", return_value=client), \
-                patch.dict("os.environ", {"GROQ_API_KEY": "mock", "GROQ_MODEL": "mock-model"}):
+                patch.dict("os.environ", {"LLM_API_KEY": "mock", "LLM_MODEL": "mock-model"}):
             result = qa.answer_question("มันเกี่ยวกับอะไร", DOCUMENT_ID)
 
         first.assert_called_once_with(DOCUMENT_ID)
@@ -90,7 +90,7 @@ class DocumentIntentTests(unittest.TestCase):
         with patch.object(qa, "diagnostic_first_page_chunks") as first, \
                 patch.object(qa, "search_chunks", return_value=[chunk(4, "DEEP SEA benchmark definition.", page=3)]) as search, \
                 patch.object(qa, "_get_openai_client", return_value=client), \
-                patch.dict("os.environ", {"GROQ_API_KEY": "mock", "GROQ_MODEL": "mock-model"}):
+                patch.dict("os.environ", {"LLM_API_KEY": "mock", "LLM_MODEL": "mock-model"}):
             result = qa.answer_question("deepsea คืออะไร", DOCUMENT_ID)
         first.assert_not_called()
         search.assert_called_once_with("deepsea คืออะไร", top_k=qa.MAX_RESULTS, document_id=DOCUMENT_ID)
@@ -114,7 +114,7 @@ class DocumentIntentTests(unittest.TestCase):
         client = FakeClient("Supported statement [ s1 ]. Repeated [S1]. Unknown [s9].")
         with patch.object(qa, "search_chunks", return_value=[chunk(0, "support")]), \
                 patch.object(qa, "_get_openai_client", return_value=client), \
-                patch.dict("os.environ", {"GROQ_API_KEY": "mock", "GROQ_MODEL": "mock-model"}):
+                patch.dict("os.environ", {"LLM_API_KEY": "mock", "LLM_MODEL": "mock-model"}):
             result = qa.answer_question("deepsea คืออะไร", DOCUMENT_ID)
         self.assertIn("[S1]", result["answer"])
         self.assertNotIn("[s9]", result["answer"])
@@ -125,7 +125,7 @@ class DocumentIntentTests(unittest.TestCase):
         client = FakeClient("Unsupported statement [S9].")
         with patch.object(qa, "search_chunks", return_value=[chunk(0, "support")]), \
                 patch.object(qa, "_get_openai_client", return_value=client), \
-                patch.dict("os.environ", {"GROQ_API_KEY": "mock", "GROQ_MODEL": "mock-model"}):
+                patch.dict("os.environ", {"LLM_API_KEY": "mock", "LLM_MODEL": "mock-model"}):
             result = qa.answer_question("deepsea คืออะไร", DOCUMENT_ID)
         self.assertEqual(result["citations"], [])
         self.assertEqual(result["answer"], "Unsupported statement.")
@@ -134,7 +134,7 @@ class DocumentIntentTests(unittest.TestCase):
         client = FakeClient("The paper evaluates a benchmark across several tasks.")
         with patch.object(qa, "search_chunks", return_value=[chunk(0, "The paper evaluates a benchmark across several tasks.")]), \
                 patch.object(qa, "_get_openai_client", return_value=client), \
-                patch.dict("os.environ", {"GROQ_API_KEY": "mock", "GROQ_MODEL": "mock-model"}):
+                patch.dict("os.environ", {"LLM_API_KEY": "mock", "LLM_MODEL": "mock-model"}):
             result = qa.answer_question("deepsea คืออะไร", DOCUMENT_ID)
         self.assertEqual(result["answer"], "The paper evaluates a benchmark across several tasks.")
         self.assertEqual(result["citations"], [])
@@ -143,7 +143,7 @@ class DocumentIntentTests(unittest.TestCase):
         client = FakeClient("Supported claim [S1]. Unsupported marker [S9].")
         with patch.object(qa, "search_chunks", return_value=[chunk(0, "support")]), \
                 patch.object(qa, "_get_openai_client", return_value=client), \
-                patch.dict("os.environ", {"GROQ_API_KEY": "mock", "GROQ_MODEL": "mock-model"}):
+                patch.dict("os.environ", {"LLM_API_KEY": "mock", "LLM_MODEL": "mock-model"}):
             result = qa.answer_question("deepsea คืออะไร", DOCUMENT_ID)
         self.assertEqual([citation["source_id"] for citation in result["citations"]], ["S1"])
         self.assertIn("[S1]", result["answer"])

@@ -12,7 +12,7 @@ from api import main, vector_store
 
 class FakeModel:
     def embed(self, _texts):
-        yield SimpleNamespace(tolist=lambda: [0.1, 0.2])
+        yield SimpleNamespace(tolist=lambda: [0.1] * vector_store.VECTOR_SIZE)
 
 
 class FakeQdrant:

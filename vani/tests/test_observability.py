@@ -123,7 +123,7 @@ class ObservabilityTests(unittest.TestCase):
             usage=SimpleNamespace(input_tokens=20, output_tokens=5, total_tokens=25),
         )
         with patch.dict("os.environ", {
-            observability.ENABLE_ENV: "1", "GROQ_API_KEY": "secret-key", "GROQ_MODEL": "mock-model",
+            observability.ENABLE_ENV: "1", "LLM_API_KEY": "secret-key", "LLM_MODEL": "mock-model",
         }, clear=True), patch.object(qa, "search_chunks", return_value=[CHUNK]), \
                 patch.object(qa, "_get_openai_client", return_value=FakeClient(response)):
             with observability.chat_request("mock-model"):
@@ -162,7 +162,7 @@ class ObservabilityTests(unittest.TestCase):
 
         self.trace_file.unlink()
         with patch.dict("os.environ", {
-            observability.ENABLE_ENV: "1", "GROQ_API_KEY": "secret-key", "GROQ_MODEL": "mock-model",
+            observability.ENABLE_ENV: "1", "LLM_API_KEY": "secret-key", "LLM_MODEL": "mock-model",
         }, clear=True), patch.object(qa, "search_chunks", return_value=[CHUNK]), \
                 patch.object(qa, "_get_openai_client", return_value=FakeClient(None)):
             # Simulate a provider failure while keeping exception text private.

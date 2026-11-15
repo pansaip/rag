@@ -70,7 +70,7 @@ class ReferenceExcerptTests(unittest.TestCase):
         source = chunk(0, "The authors describe the benchmark. It measures several capabilities.")
         with patch.object(qa, "search_chunks", return_value=[source]), \
                 patch.object(qa, "_get_openai_client", return_value=FakeClient()), \
-                patch.dict("os.environ", {"GROQ_API_KEY": "mock", "GROQ_MODEL": "mock-model"}):
+                patch.dict("os.environ", {"LLM_API_KEY": "mock", "LLM_MODEL": "mock-model"}):
             result = qa.answer_question("deepsea คืออะไร", DOCUMENT_ID)
         citation = result["citations"][0]
         self.assertEqual(citation["page_number"], 1)

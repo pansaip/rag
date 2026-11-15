@@ -1,1 +1,1 @@
-"""Vanilla RAG backend application package."""
+"""Backend API and retrieval strategies for the Vani workspace."""

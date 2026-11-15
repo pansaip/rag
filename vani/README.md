@@ -1,26 +1,25 @@
-# vani - Vanilla RAG
+# Vani — AI RAG Workspace
 
-Vanilla RAG is an independent document-chat application.
+Vani is the document-grounded Vanilla RAG workspace. Hybrid RAG and LLM Wiki have their own app directories at the repository root.
 
 ## Structure
 
-- `api/` - FastAPI application, PDF extraction, chunking, embeddings, and Qdrant search.
+- `api/main.py` - FastAPI routes and shared document upload, listing, and deletion.
+- `api/ingestion.py`, `api/pdf_storage.py`, `api/schemas.py` - shared PDF ingestion, original-file storage, and API contracts.
+- `api/rag/vanilla/` - the active dense retrieval and grounded-answer implementation.
 - `data/qdrant/` - Persistent local Qdrant collection (ignored by Git).
+- `data/pdfs/` - Original uploaded PDFs (ignored by Git).
 - `requirements.txt` - Python dependencies.
 - `app/` - Next.js App Router page and global styles.
-- `lib/` - typed API client for the FastAPI backend.
+- `lib/` - typed API client, citation handling, and PDF reader helpers.
 
-## Configure Gemini and run the API
+Upload PDFs through the workspace; the backend stores the source PDF and indexes its extracted text. This app contains the Vanilla RAG API and frontend. The old `api/qa.py` and `api/vector_store.py` paths remain as compatibility imports for existing callers.
 
-Create a local `.env` from the safe template once, then add your Gemini API key and an available model ID. This guarded copy preserves an existing `.env`:
+## Configure models and run the API
 
-```powershell
-Set-Location .\vani
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-notepad .env
-```
+Edit `.env` to set `LLM_API_KEY`, `LLM_BASE_URL`, and `LLM_MODEL` for an OpenAI Responses API compatible endpoint. The default base URL points to OpenAI; change it to your model provider's endpoint when needed. Embeddings use FastEmbed locally by default. To use a remote OpenAI-compatible embeddings service, set `EMBEDDING_BASE_URL`, `EMBEDDING_API_KEY`, `EMBEDDING_MODEL`, and `EMBEDDING_DIMENSIONS`. The dimensions must match the service output. Different embedding configurations use separate Qdrant collections, so upload documents again after changing embedding settings. OCR settings are reserved for a future OCR integration; PDF ingestion currently reads embedded text only.
 
-Get a key from Google AI Studio. Choose an exact model ID currently available to your key from the [Gemini models list](https://ai.google.dev/gemini-api/docs/models), then set `GEMINI_API_KEY` and `GEMINI_MODEL` in `.env`. Keep the key in this backend file; never use a `NEXT_PUBLIC_` variable for it.
+Keep the LLM key in this backend file; never use a `NEXT_PUBLIC_` variable for it.
 
 In one PowerShell terminal, install backend dependencies manually and start FastAPI:
 
@@ -30,7 +29,7 @@ Set-Location .\vani
 .\.venv\Scripts\python.exe -m uvicorn api.main:app --reload --env-file .env
 ```
 
-Uvicorn reads the ignored `.env` file. No Gemini API call happens until a user selects **AI Answer** and submits a question. API docs are available at `http://127.0.0.1:8000/docs` while FastAPI runs.
+Uvicorn reads the ignored `.env` file. No LLM API call happens until a user selects **AI Answer** and submits a question. API docs are available at `http://127.0.0.1:8000/docs` while FastAPI runs.
 
 ## Run the frontend
 

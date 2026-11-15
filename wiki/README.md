@@ -17,6 +17,9 @@ Wiki builds a **structured, interlinked wiki** of each document and retrieves by
 2. **Navigate** (`navigation.py`) — a question is scored against the selected
    document's pages, weighting **page-title matches** most heavily (a title is the
    strongest signal of what a page is about), then salient terms, then body text.
+   Scoring is multilingual via `tokens.py`: Latin text matches by word, Thai text
+   by 4-character n-grams (Thai has no whitespace word boundaries), so Thai and
+   bilingual questions rank relevant pages with real scores instead of page order.
 3. **Augment** (`pipeline.py`) — the wiki-navigated pages lead the evidence;
    dense vector search fills in any relevant chunk the navigation did not surface.
 4. **Answer** (`qa.py`) — the selected passages are sent to the LLM, which returns
@@ -29,6 +32,8 @@ Wiki builds a **structured, interlinked wiki** of each document and retrieves by
 - `ingestion.py` — PDF text extraction and chunking with source metadata.
 - `vector/store.py` — isolated Qdrant dense index and retrieval (`wiki_documents`).
 - `build.py`, `navigation.py`, `store.py` — the LLM Wiki model (build, navigate, persist).
+- `tokens.py` — shared multilingual tokenization (Latin words + Thai n-grams) used
+  by both `build.py` and `navigation.py`.
 - `pipeline.py` — coordinates wiki navigation with vector augmentation.
 - `qa.py` — grounded answer generation with citation canonicalization.
 - `schemas.py` — API request/response models.

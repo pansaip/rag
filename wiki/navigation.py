@@ -4,36 +4,28 @@ Navigation is the LLM Wiki strategy's distinctive step: instead of scoring raw
 chunks, it ranks *titled pages* by how well the question overlaps their title,
 salient terms, and body. A title match is weighted more heavily because a page
 title is the strongest human-curated signal of what the page is about.
+
+Scoring happens in a shared multilingual unit space (Latin words + Thai
+character n-grams, see :mod:`wiki.tokens`) so questions in Thai, English, or a
+mix rank pages correctly. A page that shares no content units with the question
+scores zero and is dropped — so a Thai question about a specific page ranks
+that page first instead of falling back to document order.
 """
 
-import re
 from typing import Any
+
+try:
+    from .tokens import content_term_set, content_terms
+except (ImportError, ValueError):
+    from wiki.tokens import content_term_set, content_terms  # type: ignore
 
 WIKI = dict[str, Any]
 PAGE = dict[str, Any]
-
-_WORD = re.compile(r"[A-Za-z][A-Za-z0-9'-]*")
-_STOP_WORDS = {
-    "the", "and", "for", "are", "was", "were", "this", "that", "with", "from",
-    "has", "have", "had", "not", "but", "all", "each", "also", "than", "such",
-    "what", "when", "where", "which", "who", "whose", "why", "how", "does",
-    "did", "do", "is", "it", "its", "about", "tell", "give", "list", "paper",
-    "document", "please", "can", "you",
-}
 
 _TITLE_WEIGHT = 5.0
 _TERM_WEIGHT = 3.0
 _BODY_WEIGHT = 1.0
 _MIN_PAGE_SCORE = 0.01
-
-
-def _question_terms(question: str) -> list[str]:
-    terms: list[str] = []
-    for match in _WORD.finditer(question):
-        term = match.group(0).casefold().strip("'")
-        if len(term) >= 3 and term not in _STOP_WORDS and term not in terms:
-            terms.append(term)
-    return terms
 
 
 def _page_text(page: PAGE) -> str:
@@ -44,23 +36,24 @@ def navigate_wiki(question: str, wiki: WIKI, *, top_k: int = 6) -> list[PAGE]:
     """Return the wiki pages most relevant to the question, ranked by score."""
     if top_k < 1:
         return []
-    terms = _question_terms(question)
-    if not terms:
-        # No content terms: fall back to the document's first pages in order.
+    question_terms = content_terms(question)
+    if not question_terms:
+        # No content units: fall back to the document's first pages in order.
         return list(wiki.get("pages", []))[:top_k]
 
     scored: list[tuple[float, PAGE]] = []
     for page in wiki.get("pages", []):
-        title_terms = {t.casefold().strip("'") for t in _WORD.findall(str(page.get("title", "")))}
-        salient = {str(t).casefold() for t in page.get("terms", [])}
-        body = {t.casefold() for t in _WORD.findall(_page_text(page))}
+        title_terms = content_term_set(str(page.get("title", "")))
+        salient = {str(term) for term in page.get("terms", [])}
+        body_terms = content_term_set(_page_text(page))
+
         score = 0.0
-        for term in terms:
+        for term in question_terms:
             if term in title_terms:
                 score += _TITLE_WEIGHT
             if term in salient:
                 score += _TERM_WEIGHT
-            if term in body:
+            if term in body_terms:
                 score += _BODY_WEIGHT
         if score >= _MIN_PAGE_SCORE:
             scored.append((score, page))

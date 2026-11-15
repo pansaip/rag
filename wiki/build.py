@@ -7,11 +7,18 @@ test. It turns flat ingestion chunks into:
   so a page always maps back to a real citation location);
 - **links** — interlinks shared between pages that mention the same salient
   terms, which is what makes the structure a *wiki* rather than a list.
+
+Title and salient-term extraction are multilingual (Thai + Latin) via
+:mod:`wiki.tokens`, so documents in either language get the same treatment.
 """
 
 import re
-from collections import Counter
 from typing import Any, TypedDict
+
+try:
+    from .tokens import STOP_WORDS, salient_terms, word_units
+except (ImportError, ValueError):
+    from wiki.tokens import STOP_WORDS, salient_terms, word_units  # type: ignore
 
 Chunk = dict[str, Any]
 
@@ -20,14 +27,7 @@ MAX_TITLE_CHARS = 64
 MAX_SUMMARY_CHARS = 280
 MIN_PAGE_TITLE = "Overview"
 
-_STOP_WORDS = {
-    "the", "and", "for", "are", "was", "were", "this", "that", "with", "from",
-    "has", "have", "had", "not", "but", "all", "each", "also", "than", "such",
-    "into", "over", "under", "when", "which", "where", "while", "there",
-    "their", "them", "then", "its", "per", "via", "due", "however", "therefore",
-}
-
-_WORD = re.compile(r"[A-Za-z][A-Za-z0-9'-]*")
+_FIRST_SENTENCE = re.compile(r"[^.!?…]{8,}?[.!?…]")
 
 
 def _metadata(chunk: Chunk) -> dict[str, Any]:
@@ -35,45 +35,8 @@ def _metadata(chunk: Chunk) -> dict[str, Any]:
     return metadata if isinstance(metadata, dict) else {}
 
 
-def _tokens(text: str) -> list[str]:
-    return [match.group(0) for match in _WORD.finditer(text)]
-
-
-def _salient_terms(text: str, limit: int = 12) -> list[str]:
-    """Rank content terms by frequency, dropping stop words and short tokens."""
-    counts: Counter[str] = Counter()
-    for token in _tokens(text):
-        lowered = token.casefold().strip("'")
-        if len(lowered) < 4 or lowered in _STOP_WORDS:
-            continue
-        counts[lowered] += 1
-    return [term for term, _ in counts.most_common(limit)]
-
-
-def _title_candidates(chunk: Chunk) -> list[str]:
-    """Return plausible heading titles from the start of a chunk, most likely first."""
-    text = str(chunk.get("text", "")).strip()
-    if not text:
-        return []
-    candidates: list[str] = []
-    for raw_line in text.splitlines()[:4]:
-        line = raw_line.strip()
-        if not line or len(line) > MAX_TITLE_CHARS:
-            continue
-        line = line.rstrip(":-.")
-        words = _tokens(line)
-        if not words or len(words) > 8:
-            continue
-        if line.casefold() == line:
-            continue  # an all-lowercase line is prose, not a heading
-        if words[0].casefold() in _STOP_WORDS:
-            continue
-        candidates.append(line)
-    return candidates
-
-
 def _first_sentence(text: str) -> str:
-    match = re.search(r"[^.!?…]{8,}?[.!?…]", text)
+    match = _FIRST_SENTENCE.search(text)
     sentence = match.group(0).strip() if match else text.strip()
     if len(sentence) > MAX_SUMMARY_CHARS:
         sentence = sentence[:MAX_SUMMARY_CHARS].rstrip() + "…"
@@ -82,9 +45,22 @@ def _first_sentence(text: str) -> str:
 
 def _page_title(chunk: Chunk) -> str:
     text = str(chunk.get("text", "")).strip()
-    for candidate in _title_candidates(chunk):
-        if len(_tokens(candidate)) >= MIN_TITLE_WORDS:
-            return candidate
+    for raw_line in text.splitlines()[:4]:
+        line = raw_line.strip().rstrip(":-.")
+        if not line or len(line) > MAX_TITLE_CHARS:
+            continue
+        words = word_units(line)
+        # A heading is short and starts with a content word. A single Thai run
+        # is a legitimate heading on its own (Thai headings are often one
+        # word); a Latin heading still needs at least two words.
+        has_thai = any(not word.isascii() for word in words)
+        if not (1 if has_thai else MIN_TITLE_WORDS) <= len(words) <= 8:
+            continue
+        if line.islower() and not any(ord(c) > 127 for c in line):
+            continue
+        if words and words[0] in STOP_WORDS:
+            continue
+        return line
     fallback = _first_sentence(text)[:MAX_TITLE_CHARS]
     return fallback or MIN_PAGE_TITLE
 
@@ -109,7 +85,7 @@ def build_wiki(chunks: list[Chunk]) -> dict[str, Any]:
                 "title": title,
                 "summary": _first_sentence(text),
                 "text": text,
-                "terms": _salient_terms(title + " " + text),
+                "terms": salient_terms(title + " " + text),
             }
         )
 

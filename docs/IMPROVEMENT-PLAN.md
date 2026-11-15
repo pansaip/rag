@@ -19,14 +19,31 @@ acceptance criterion.
   correct, cited Thai answer.
 - LLMOps is offline and privacy-conscious: metadata-only JSONL traces, an
   offline evaluator + summarizer, and a read-only retrieval collector.
-
-The one place the "Thai-first" goal is currently *not* met is retrieval — not
-generation. The LLM answers Thai perfectly, but the **wiki navigation that feeds
-it evidence does not understand Thai** (P0 below).
+- Retrieval is now Thai-capable too (P0 below): the wiki shares one
+  multilingual unit space (Latin words + Thai character n-grams) between
+  build and navigation, so Thai questions rank relevant pages with real
+  scores. Backend tests: **vani 86 / hybrid 22 / wiki 67**.
 
 ---
 
-## P0 — Fix the Thai tokenization gap in wiki navigation
+## P0 — Fix the Thai tokenization gap in wiki navigation — ✅ DONE (2026-07-08)
+
+**Resolution.** Added `wiki/tokens.py` (dependency-free, deterministic):
+Thai text is represented by fixed-size (4-char) character n-grams per
+Thai run, Latin text keeps word tokenization, and both share one unit
+space for salient terms and navigation scoring. `build.py` and
+`navigation.py` now import it (previously each kept its own Latin-only
+regex). A Thai question now ranks its page first with a positive score
+instead of falling back to document order; Thai pages gain salient terms
+and interlinks. Verified: wiki-only navigation ranks the architecture
+page first on a real upload, and a real Thai E2E against Qwen 3.8
+returns a cited Thai answer. 13 new tests in `wiki/tests/test_thai_tokens.py`.
+
+**Known limitation (carried to P2):** common Thai subword fragments
+(e.g. the nominalizer `ความมั`) can produce weak cross-topic matches;
+the semantic-linking item below addresses this.
+
+<details><summary>Original analysis (pre-fix)</summary>
 
 **Problem (empirically confirmed).** `wiki/build.py` and `wiki/navigation.py`
 tokenize with `_WORD = re.compile(r"[A-Za-z][A-Za-z0-9'-]*")` — Latin words only.
@@ -66,6 +83,8 @@ page first (not page order); and a Thai page gains non-empty `terms` and at
 least one interlink to a related Thai page.
 
 **Effort.** S–M. Highest-leverage single change for the stated goal.
+
+</details>
 
 ---
 
@@ -114,22 +133,27 @@ second-listed document still ranks it in the top results.
 
 ---
 
-## P2 — Richer page linking (semantic, not just shared-term)
+## P2 — Richer page linking + whole-word Thai matching (semantic, not just shared-fragment)
 
-**Problem.** `build.py` interlinks pages purely by shared salient terms
-(`build.py:116`). That's a good deterministic baseline but it misses links where
-pages are related without sharing exact tokens (synonyms, "see also," causal
-references). The term cap (`[:10]`, `MIN_TITLE...`) also means long documents
-lose most of their link structure.
+**Problem.** `build.py`/`tokens.py` interlink and score by shared salient terms
+(Latin words + Thai 4-grams). Two known limits: (a) it misses links where pages
+are related without sharing exact tokens (synonyms, "see also," causal
+references); and (b) Thai character n-grams can match on a common *subword
+fragment* across unrelated topics (e.g. the nominalizer `ความมั`), producing a
+weak low-score hit that a whole-word match would not make.
 
-**Change (optional).** After P0, layer a light semantic signal: embed page
-titles/summaries (bge-m3 is already available) and add links for high-similarity
-non-term page pairs, keeping the deterministic term links as the backbone.
+**Change.** Layer a light semantic signal: embed page titles/summaries
+(bge-m3 is already available) and add links for high-similarity page pairs,
+keeping the deterministic term/fragment links as the backbone. For scoring,
+prefer whole-word Thai segmentation (e.g. an optional `pythainlp` path with the
+current n-gram fallback) so Thai matches behave like English word matches and
+the subword artifact largely disappears.
 
-**Acceptance.** Interlink density is higher on a real multi-page document and
-navigation to a synonym-phrased question still lands on the right page.
+**Acceptance.** Interlink density is higher on a real multi-page document;
+navigation to a synonym-phrased question still lands on the right page; and the
+`ความมั`-style cross-topic match from P0's known-limitation no longer fires.
 
-**Effort.** M. Low urgency — term links are a solid baseline once Thai works.
+**Effort.** M.
 
 ---
 
@@ -182,10 +206,12 @@ vowels; accessibility tree exposes the answer as Thai.
 
 ## Suggested sequencing
 
-1. **P0 Thai tokenizer** — unblocks the core goal; do first.
-2. **P1 real Thai golden set** — authored in parallel with 1, but *gated*: run it
-   before and after 1 to prove the fix.
-3. **P1 cross-doc ranking** — once Thai works, this is the next correctness win.
+1. ~~**P0 Thai tokenizer**~~ — ✅ done (2026-07-08).
+2. **P1 real Thai golden set** — next: author it over a real document and run
+   the offline evaluator; it is the first thing that will *measure* the P0 fix
+   (and any Thai regression) instead of unit tests alone.
+3. **P1 cross-doc ranking** — once the golden set exists, this is the next
+   correctness win.
 4. **P2** items in any order; P2 monitoring pairs well with the LLMOps already
    in place.
 5. **Housekeeping** anytime.

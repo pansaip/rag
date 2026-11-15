@@ -331,7 +331,7 @@ export default function Home() {
                 <div className="flex items-center gap-2 text-xs font-semibold text-[#4d6652]"><Icon name="sparkle" className="size-4" />AI answer · grounded in retrieved sources</div>
                   {turn.loading && <div className="flex items-center gap-3 rounded-xl border border-[#e8e9e3] bg-white px-4 py-4 text-sm text-[#777a73]"><span className="size-4 animate-spin rounded-full border-2 border-[#d7e2d7] border-t-[#4c7957]" />Retrieving sources and preparing an answer…</div>}
                   {turn.error && <div role="alert" className="flex gap-2 rounded-xl border border-[#f0d9d2] bg-[#fff9f7] px-4 py-3 text-sm leading-6 text-[#a64735]"><Icon name="alert" className="mt-1 size-4 shrink-0" />{turn.error}</div>}
-                  {turn.answer && <div className="rounded-xl border border-[#e7e8e2] bg-white p-4 shadow-[0_2px_10px_rgba(24,35,25,0.025)] sm:p-5">
+                  {turn.answer && <div lang="th" spellCheck={false} className="answer-thai rounded-xl border border-[#e7e8e2] bg-white p-4 shadow-[0_2px_10px_rgba(24,35,25,0.025)] sm:p-5">
                     <AnswerPresentation answer={turn.answer} citations={turn.citations ?? []} onCitationClick={navigateToCitation} />
                   </div>}
                 </div>

@@ -172,50 +172,41 @@ navigation to a synonym-phrased question still lands on the right page; and the
 
 ---
 
-## P2 — Online-ish monitoring on top of offline LLMOps
+## P2 — Online-ish monitoring on top of offline LLMOps — ✅ DONE (2026-07-08)
 
-**Problem.** LLMOps is fully offline (traces, summarizer, evaluator, collector).
-That's the right privacy posture, but there is no lightweight **dashboard or
-periodic report** that turns the JSONL into a trend (outcome/error rate over
-time, retrieval-path mix, p50/p95 latency, token spend per session).
+**Resolution.** Added `evaluation/trend_report.py`: given one trace file or a
+directory of `*.jsonl` traces, it buckets records by time and reports per-bucket
+request volume, success/fallback/error split and error rate, retrieval-path mix,
+p50/p95 overall latency, citations returned, and provider-reported token totals —
+to JSON + sparkline-free markdown. Purely offline and dependency-free (no API,
+LLM, or Qdrant); aggregates metadata only, never request/document content. Refuses
+to overwrite its input. 8 tests in `tests/test_trend_report.py`.
 
-**Change.** Add a `evaluation/trend_report.py` (or extend
-`summarize_observability.py`) that, given a range of trace files or a time
-window, emits a small trend table + sparkline-free markdown. No new services, no
-network.
-
-**Acceptance.** Running it over N days of traces shows latency and error-rate
-trends; stays offline and content-free.
-
-**Effort.** S.
-
----
-
-## P2 — Frontend Thai typographic polish
-
-**Problem.** The wiki (and other) frontends are functional but not tuned for
-Thai display: no Thai-optimized font stack, no `line-height` adjustment for
-stacked vowels, no explicit `lang="th"` on the answer region (affects spellcheck
-and screen-reader pronunciation).
-
-**Change.** In `wiki/app/` (and, if wanted, the other two): set a Thai-capable
-font stack, bump line-height on the answer/citation blocks, add `lang="th"` to
-the answer container, and turn off client-side spellcheck on the answer.
-
-**Acceptance.** Thai answers render with correct stacking and no squashed
-vowels; accessibility tree exposes the answer as Thai.
-
-**Effort.** S. Cosmetic/UX, no retrieval impact.
+```powershell
+.\wiki\.venv\Scripts\python.exe -m wiki.evaluation.trend_report `
+  --input wiki\data\observability --markdown-out wiki\data\observability\trend.md `
+  --json-out wiki\data\observability\trend.json
+```
 
 ---
 
-## Housekeeping
+## P2 — Frontend Thai typographic polish — ✅ DONE (2026-07-08)
 
-- **`AGENTS.md` is stale.** It still says the repo "contains no application
-  source, tests, or assets" and "no build system." Update it to reflect the
-  three-workspace layout, the canonical run/test commands (from repo root for
-  `hybrid.*`/`wiki.*`; from inside `vani/` for `api.*`), and the Qwen 3.8 config.
-- **`docs/` was empty** — this plan seeds it. Future shared docs belong here.
+**Resolution.** In `wiki/app/`: the answer box now sets `lang="th"` and
+`spellCheck={false}` (screen-reader pronunciation + no Thai spellcheck underline)
+and uses a `.answer-thai` class (`app/globals.css`) with a Thai-capable font stack
+(Noto Sans Thai → Leelawadee UI → Tahoma → Sarabun) and `line-height: 1.9` so
+stacked vowels/tone marks are not clipped. Cosmetic/UX; no retrieval impact.
+(The other two frontends can get the same treatment if wanted.)
+
+---
+
+## Housekeeping — ✅ DONE (2026-07-08)
+
+- **`AGENTS.md` rewritten** to reflect the three-workspace layout, the canonical
+  per-app run/test commands (vani runs from inside `vani/`; hybrid/wiki from the
+  repo root), the Qwen 3.8 config, LLMOps, and the commit/PR conventions.
+- **`docs/` seeded** by this plan; future shared docs belong here.
 
 ---
 
@@ -228,9 +219,12 @@ vowels; accessibility tree exposes the answer as Thai.
 3. ~~**P1 cross-doc ranking**~~ — ✅ done (2026-07-08). Per-document rankings are
    fused with RRF when no `document_id` is pinned (order-independent), guarded by
    a regression test that fails under the old concat-then-truncate logic.
-4. **P2** items in any order; P2 monitoring pairs well with the LLMOps already
-   in place.
-5. **Housekeeping** anytime.
+4. ~~**P2 offline trend report**~~ — ✅ done (2026-07-08) (`trend_report.py`).
+5. ~~**P2 Thai frontend typography**~~ — ✅ done (2026-07-08) (answer box).
+6. ~~**Housekeeping** (AGENTS.md, docs/)~~ — ✅ done (2026-07-08).
+
+**Remaining (P2):** richer page linking + whole-word Thai matching (removes the
+`ความมั` subword-fragment artifact).
 
 **Not in scope (for now):** adding an LLM-in-the-loop re-ranker (cost/latency),
 fine-tuning embeddings for Thai, or a hosted monitoring backend — all can be

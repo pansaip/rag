@@ -287,3 +287,15 @@ textarea {
     padding-left: 8px;
   }
 }
+
+/* Thai answer typography: a Thai-capable font stack, generous line height so
+   stacked vowels/tones are not clipped. Applied to the answer box (which sets
+   lang="th") so screen readers pronounce it as Thai. */
+.answer-thai {
+  font-family: "Noto Sans Thai", "Leelawadee UI", "Leelawadee", "Tahoma", "Sarabun", system-ui, sans-serif;
+  line-height: 1.9;
+}
+
+.answer-thai p {
+  line-height: 1.9;
+}

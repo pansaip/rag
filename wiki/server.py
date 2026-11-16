@@ -64,10 +64,19 @@ DATA_DIR = Path(os.getenv("WIKI_DATA_DIR", str(ROOT / "data"))).resolve()
 PDF_DIR = DATA_DIR / "pdfs"
 MAX_PDF_BYTES = 10 * 1024 * 1024
 
+# CORS origins, overridable via a comma-separated CORS_ORIGINS env var so the
+# same image can run behind docker-compose on a non-default host port. Defaults
+# preserve the previous hard-coded behavior.
+_CORS_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",")
+    if origin.strip()
+]
+
 app = FastAPI(title="LLM Wiki API")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_origins=_CORS_ORIGINS,
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["Content-Type"],

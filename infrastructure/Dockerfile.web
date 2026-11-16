@@ -1,0 +1,31 @@
+# Shared Dockerfile for the Next.js frontends of any workspace.
+#
+# Build context is the repository root; select the app with the APP build arg and
+# the browser-reachable API base with NEXT_PUBLIC_API_BASE_URL (baked in at build
+# time, since the frontend fetches the API from the browser):
+#
+#   docker build -f infrastructure/Dockerfile.web \
+#     --build-arg APP=wiki \
+#     --build-arg NEXT_PUBLIC_API_BASE_URL=http://localhost:8002 \
+#     -t rag-wiki-web .
+#
+# Uses `npm ci` when a package-lock.json is present and falls back to
+# `npm install` (wiki has no committed lockfile). node_modules/.next/data are
+# excluded from the build context by the root .dockerignore.
+FROM node:22-bookworm-slim
+
+ARG APP=wiki
+ARG NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
+
+WORKDIR /app/${APP}
+
+# Copy the frontend source, then install (lockfile-aware) and build. The API
+# base is exposed before `next build` so it is inlined into the client bundle.
+COPY ${APP}/ ./
+RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
+ENV NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL}
+RUN npm run build
+
+EXPOSE 3000
+# `next start` listens on 0.0.0.0:3000 by default.
+CMD ["npm", "run", "start"]

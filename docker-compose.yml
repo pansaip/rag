@@ -1,0 +1,144 @@
+# Brings up all three document-chat apps (Vani, Hybrid, Wiki) side by side.
+#
+# Each app is a self-contained FastAPI backend + Next.js frontend that talks to
+# the shared OpenAI-compatible LLM/embedding endpoints configured in its own
+# .env file. All vector/document state is local (embedded Qdrant + SQLite) and
+# is persisted in named volumes — no external database service is required.
+#
+#   docker compose up --build
+#
+# Host URLs:
+#   Vani     web  http://localhost:3000   api  http://localhost:8000/docs
+#   Hybrid   web  http://localhost:3010   api  http://localhost:8001/docs
+#   Wiki     web  http://localhost:3020   api  http://localhost:8002/docs
+#
+# Requires a .env in each of vani/, hybrid/, and wiki/ (see the *.env.example
+# files). The build args below point each frontend at its own API's host port,
+# so a browser can reach the API directly.
+name: rag
+
+services:
+  # ---------------------------------------------------------------------------
+  # Vani — Vanilla RAG (flat dense-vector retrieval)
+  # ---------------------------------------------------------------------------
+  vani-api:
+    build:
+      context: .
+      dockerfile: infrastructure/Dockerfile.api
+      args: { APP: vani }
+    image: rag-vani-api
+    env_file: ./vani/.env
+    environment:
+      CORS_ORIGINS: "http://localhost:3000,http://127.0.0.1:3000"
+    command: ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "8000:8000"
+    volumes:
+      - vani-data:/app/vani/data
+      - vani-rag-data:/app/vani/api/rag/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3).status==200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+  vani-web:
+    build:
+      context: .
+      dockerfile: infrastructure/Dockerfile.web
+      args:
+        APP: vani
+        NEXT_PUBLIC_API_BASE_URL: "http://localhost:8000"
+    image: rag-vani-web
+    depends_on:
+      - vani-api
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # Hybrid — dense vector search + knowledge graph, fused with RRF
+  # ---------------------------------------------------------------------------
+  hybrid-api:
+    build:
+      context: .
+      dockerfile: infrastructure/Dockerfile.api
+      args: { APP: hybrid }
+    image: rag-hybrid-api
+    env_file: ./hybrid/.env
+    environment:
+      CORS_ORIGINS: "http://localhost:3010,http://127.0.0.1:3010"
+    command: ["uvicorn", "server:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "8001:8000"
+    volumes:
+      - hybrid-data:/app/hybrid/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3).status==200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+  hybrid-web:
+    build:
+      context: .
+      dockerfile: infrastructure/Dockerfile.web
+      args:
+        APP: hybrid
+        NEXT_PUBLIC_API_BASE_URL: "http://localhost:8001"
+    image: rag-hybrid-web
+    depends_on:
+      - hybrid-api
+    ports:
+      - "3010:3000"
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # Wiki — LLM Wiki (structured, interlinked pages + vector fusion)
+  # ---------------------------------------------------------------------------
+  wiki-api:
+    build:
+      context: .
+      dockerfile: infrastructure/Dockerfile.api
+      args: { APP: wiki }
+    image: rag-wiki-api
+    env_file: ./wiki/.env
+    environment:
+      CORS_ORIGINS: "http://localhost:3020,http://127.0.0.1:3020"
+      WIKI_DATA_DIR: "/app/wiki/data"
+    command: ["uvicorn", "server:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "8002:8000"
+    volumes:
+      - wiki-data:/app/wiki/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3).status==200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+  wiki-web:
+    build:
+      context: .
+      dockerfile: infrastructure/Dockerfile.web
+      args:
+        APP: wiki
+        NEXT_PUBLIC_API_BASE_URL: "http://localhost:8002"
+    image: rag-wiki-web
+    depends_on:
+      - wiki-api
+    ports:
+      - "3020:3000"
+    restart: unless-stopped
+
+volumes:
+  vani-data:
+  vani-rag-data:
+  hybrid-data:
+  wiki-data:

@@ -1,0 +1,48 @@
+# Build context is the repository root. Keep it small and secret-free:
+# exclude VCS, virtualenvs, node deps, build output, local data, and secrets.
+.git
+.gitignore
+**/.git/
+
+# Docs / metadata not needed inside images
+**/*.md
+AGENTS.md
+docs/
+infrastructure/
+
+# Python
+**/.venv/
+**/venv/
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+**/.ruff_cache/
+
+# Node / Next.js
+**/node_modules/
+**/.next/
+**/out/
+**/dist/
+**/coverage/
+**/*.tsbuildinfo
+
+# Local data (mounted as volumes at runtime, never baked into images)
+**/data/
+**/*.sqlite
+**/*.sqlite3
+**/*.db
+
+# Secrets and local-only config
+**/.env
+**/.env.local
+**/.env.*.local
+**/credentials.json
+**/secrets.json
+**/*.pem
+**/*.key
+
+# Logs / OS
+**/logs/
+**/*.log
+.DS_Store
+Thumbs.db

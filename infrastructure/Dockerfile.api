@@ -1,0 +1,42 @@
+# Shared Dockerfile for the FastAPI backends of any workspace.
+#
+# Build context is the repository root; select the app with the APP build arg:
+#
+#   docker build -f infrastructure/Dockerfile.api --build-arg APP=wiki  -t rag-wiki-api .
+#
+# The image's WORKDIR is /app/<APP> so each app's package imports resolve the
+# same way as running the server in place (wiki/hybrid import `server`, vani
+# imports the `api` package). The uvicorn target/port are set per service in
+# docker-compose.yml via `command:`.
+FROM python:3.11-slim
+
+ARG APP=wiki
+
+# /app lets the absolute package imports resolve (wiki.*, hybrid.*, api.*);
+# /app/<APP> lets the top-level server module (server, api.main) resolve. This
+# mirrors running from the repository root, where both are importable.
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PYTHONPATH=/app:/app/${APP}
+
+WORKDIR /app
+
+# Install dependencies first (own layer) for better image caching. The build
+# arg keeps this layer separate per app.
+COPY ${APP}/requirements.txt /tmp/requirements.txt
+# requirements.txt may carry a UTF-8 BOM; normalize it before installing.
+RUN python -c "import pathlib; p=pathlib.Path('/tmp/requirements.txt'); p.write_text(p.read_text(encoding='utf-8-sig'))" \
+    && pip install --no-cache-dir -r /tmp/requirements.txt
+
+# Copy the app source. Data directories and node_modules are excluded by the
+# root .dockerignore and are supplied at runtime as volumes.
+COPY ${APP}/ /app/${APP}/
+
+WORKDIR /app/${APP}
+
+# Default entrypoint; docker-compose overrides `command` per service.
+# All three backends bind 0.0.0.0; host->container port mapping is in compose.
+EXPOSE 8000
+CMD ["uvicorn", "server:app", "--host", "0.0.0.0", "--port", "8000"]

@@ -53,10 +53,19 @@ If the passages do not support an answer, say clearly that the documents do not 
 Add the exact source marker such as [S1] immediately after every factual claim supported by a passage. Never invent or change source markers.
 Keep technical names and numbers faithful to the source."""
 
+# CORS origins, overridable via a comma-separated CORS_ORIGINS env var so the
+# same image can run behind docker-compose on a non-default host port. Defaults
+# preserve the previous hard-coded behavior.
+_CORS_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",")
+    if origin.strip()
+]
+
 app = FastAPI(title="Hybrid RAG API")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_origins=_CORS_ORIGINS,
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["Content-Type"],

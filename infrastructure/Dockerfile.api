@@ -7,7 +7,7 @@
 # The image's WORKDIR is /app/<APP> so each app's package imports resolve the
 # same way as running the server in place (wiki/hybrid import `server`, vani
 # imports the `api` package). The uvicorn target/port are set per service in
-# docker-compose.yml via `command:`.
+# compose.yaml via `command:`.
 FROM python:3.11-slim
 
 ARG APP=wiki

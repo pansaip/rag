@@ -1,10 +1,26 @@
 """Extract page text and create metadata-rich chunks from a PDF."""
 
+import re
 from io import BytesIO
 from typing import TypedDict
 
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from pypdf import PdfReader
+
+# Some PDFs (commonly Thai slide decks exported from PowerPoint) map certain
+# glyphs — often the looped consonant ร and tone marks — to NUL code points in
+# their font CMap. pypdf faithfully emits those NULs, which render as visible
+# gaps inside words. A few control/formatting characters show up too; none of
+# them are legitimate content, so drop them all and tidy the whitespace.
+_JUNK_CHARACTERS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+_WHITESPACE_RUNS = re.compile(r"[ \t]{2,}")
+
+
+def _clean_extracted_text(text: str) -> str:
+    """Remove extraction artifacts (NULs/control chars) and collapse spacing."""
+    text = _JUNK_CHARACTERS.sub("", text)
+    text = text.replace("\xa0", " ")
+    return _WHITESPACE_RUNS.sub(" ", text)
 
 
 class ChunkMetadata(TypedDict):
@@ -39,7 +55,7 @@ def extract_and_chunk_pdf(
         chunks: list[DocumentChunk] = []
 
         for page_number, page in enumerate(reader.pages, start=1):
-            page_text = (page.extract_text() or "").strip()
+            page_text = _clean_extracted_text(page.extract_text() or "").strip()
             if not page_text:
                 continue
 

@@ -1,0 +1,44 @@
+{
+  "trace_version": 1,
+  "retrieval_path": "hybrid_search_top10",
+  "source_endpoint": "POST /search",
+  "document_id": "00000000-0000-0000-0000-000000000000",
+  "results": [
+    {
+      "case_id": "overview_th",
+      "selected_document_id": "00000000-0000-0000-0000-000000000000",
+      "retrieval_path": "hybrid_search_top10",
+      "retrieval": [
+        { "rank": 1, "document_id": "00000000-0000-0000-0000-000000000000", "page_number": 1, "chunk_index": 0, "score": 0.83 }
+      ],
+      "provided_source_ids": ["S1"],
+      "citations": [ { "source_id": "S1", "document_id": "00000000-0000-0000-0000-000000000000", "page_number": 1 } ],
+      "predicted_answerable": true,
+      "latency_ms": 1200
+    },
+    {
+      "case_id": "architecture_th",
+      "selected_document_id": "00000000-0000-0000-0000-000000000000",
+      "retrieval_path": "hybrid_search_top10",
+      "retrieval": [
+        { "rank": 1, "document_id": "00000000-0000-0000-0000-000000000000", "page_number": 2, "chunk_index": 0, "score": 0.79 }
+      ],
+      "provided_source_ids": ["S1"],
+      "citations": [ { "source_id": "S1", "document_id": "00000000-0000-0000-0000-000000000000", "page_number": 2 } ],
+      "predicted_answerable": true,
+      "latency_ms": 1500
+    },
+    {
+      "case_id": "unanswerable_th",
+      "selected_document_id": "00000000-0000-0000-0000-000000000000",
+      "retrieval_path": "hybrid_search_top10",
+      "retrieval": [
+        { "rank": 1, "document_id": "00000000-0000-0000-0000-000000000000", "page_number": 3, "chunk_index": 0, "score": 0.21 }
+      ],
+      "provided_source_ids": ["S1"],
+      "citations": [],
+      "predicted_answerable": false,
+      "latency_ms": 900
+    }
+  ]
+}

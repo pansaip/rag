@@ -1,27 +1,22 @@
 # Local chat observability
 
-Request-level JSONL traces are disabled by default. They are intended for local development and contain operational metadata only; they do not contain questions, answers, passages, prompts, filenames, document IDs, credentials, or exception messages.
+Request-level JSONL traces are **on by default** and contain operational metadata only; they do not contain questions, answers, passages, prompts, filenames, document IDs, credentials, or exception messages. Set `VANI_ENABLE_OBSERVABILITY=0` to disable them.
 
 ## Enable and disable in PowerShell
 
-Run these commands in the PowerShell session that starts the VANI API:
+Tracing is on by default in the shell that starts the VANI API. To disable it:
 
 ```powershell
-$env:VANI_ENABLE_OBSERVABILITY = "1"
+$env:VANI_ENABLE_OBSERVABILITY = "0"
 .\.venv\Scripts\python.exe -m uvicorn api.main:app --reload
 ```
 
-Stop the API and disable tracing in that shell with:
-
-```powershell
-Remove-Item Env:VANI_ENABLE_OBSERVABILITY -ErrorAction SilentlyContinue
-```
-
-Only the exact value `1` enables writes. The trace file is `data/observability/chat_traces.jsonl`; the directory is created when the first enabled request is recorded. The file is append-only and has no automatic rotation or retention policy. Review and remove old traces according to local data-retention needs.
+Only the exact value `0` disables writes; any other value (or none) traces. The trace file is `data/observability/chat_traces.jsonl`; the directory is created when the first enabled request is recorded. The file is append-only and has no automatic rotation or retention policy. Review and remove old traces according to local data-retention needs.
 
 ## Fields
 
 - `timestamp_utc`, `request_id`: trace timestamp and random per-request identifier.
+- `session_id`: the client-minted session ID (one per browser tab / page load) used to group a conversation's requests; `anonymous` when the request had no valid ID.
 - `overall_duration_ms`: elapsed time inside the `/chat` handler.
 - `retrieval_duration_ms`, `llm_duration_ms`: measured operation durations; `null` when that operation did not run.
 - `retrieval_path`: `vector`, `first_page`, `first_page_plus_vector`, or `none`.
@@ -63,6 +58,8 @@ To choose paths explicitly:
 ```
 
 The tool refuses to use the input trace as an output path. Empty files produce zero records and null rates/distributions. Malformed JSON and non-object JSON lines are counted and excluded. Latency and token statistics include only observed finite non-negative values; every distribution reports observed and missing counts. Fallback and citation-presence rates use only records with valid corresponding fields as their denominators. Citation presence does not measure citation accuracy, and a successful request does not establish answer correctness or faithfulness. Reports contain aggregate values only and omit model names, request IDs, and all request/document content.
+
+The report also includes a **Sessions** section: requests are grouped by `session_id` (one per browser tab / page load), with per-session request count, outcome split, first/last request time, and total tokens, so a whole conversation's behavior can be reviewed at a glance. The table is bounded to the ten most recently active sessions; the full count is always reported.
 
 ## Limitations
 

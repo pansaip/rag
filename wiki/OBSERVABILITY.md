@@ -1,30 +1,32 @@
 # LLM Wiki — LLMOps
 
 The LLM Wiki workspace ships with the same privacy-conscious LLMOps tooling as
-the other workspaces: opt-in local request traces, an offline trace summarizer,
-and an offline RAG evaluator. Nothing here phones home, and the trace files
+the other workspaces: local request traces (on by default, opt-out), an offline
+trace summarizer, and an offline RAG evaluator. Nothing here phones home, and the trace files
 contain **operational metadata only** — never questions, answers, passages,
 prompts, filenames, document IDs, credentials, or exception messages.
 
-## 1. Opt-in request traces
+## 1. Request traces (on by default)
 
-Request-level JSONL traces are **off by default**. Enable them in the shell that
-starts the API:
+Request-level JSONL traces are **on by default**, recording operational
+metadata only. Disable them in the shell that starts the API with:
 
 ```powershell
-$env:WIKI_ENABLE_OBSERVABILITY = "1"
+$env:WIKI_ENABLE_OBSERVABILITY = "0"
 .\wiki\.venv\Scripts\python.exe -m uvicorn wiki.server:app --port 8000 --reload
 ```
 
-Disable by removing the variable (`Remove-Item Env:WIKI_ENABLE_OBSERVABILITY`).
-Only the exact value `1` enables writes. The trace file is
-`wiki/data/observability/chat_traces.jsonl` (or under `WIKI_DATA_DIR` when that
-is set). The file is append-only with no automatic rotation or retention; review
-and remove old traces per your data-retention needs.
+Only the exact value `0` disables writes; any other value (or none) traces. The
+trace file is `wiki/data/observability/chat_traces.jsonl` (or under
+`WIKI_DATA_DIR` when that is set). The file is append-only with no automatic
+rotation or retention; review and remove old traces per your data-retention needs.
 
 Each line is a single request record with these fields:
 
 - `timestamp_utc`, `request_id` — trace timestamp and random per-request ID.
+- `session_id` — the client-minted session ID (one per browser tab / page load)
+  used to group a conversation's requests; `anonymous` when the request had no
+  valid ID.
 - `overall_duration_ms`, `retrieval_duration_ms`, `llm_duration_ms` — measured
   durations; `null` when that operation did not run.
 - `retrieval_path` — `wiki`, `wiki_plus_vector`, `vector`, or `none`.
@@ -67,6 +69,12 @@ latency distributions, fallback/citation-presence rates, token usage) and omits
 model names, request IDs, and all request/document content. The tool refuses to
 use the input trace as an output path, counts malformed lines, and reports
 `null` rates for empty denominators.
+
+The report also includes a **Sessions** section: requests are grouped by
+`session_id` (one per browser tab / page load), with per-session request count,
+outcome split, first/last request time, and total tokens, so a whole
+conversation's behavior can be reviewed at a glance. The table is bounded to the
+ten most recently active sessions; the full count is always reported.
 
 **Interpretation limits:** citation presence is not citation validity or
 faithfulness, and a successful request does not establish answer correctness.

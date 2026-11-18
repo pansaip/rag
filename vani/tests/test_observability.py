@@ -46,8 +46,15 @@ class ObservabilityTests(unittest.TestCase):
     def read_records(self):
         return [json.loads(line) for line in self.trace_file.read_text(encoding="utf-8").splitlines()]
 
-    def test_default_off_does_not_create_trace_file(self):
+    def test_default_on_writes_trace_file(self):
         with patch.dict("os.environ", {}, clear=True):
+            with observability.chat_request("test-model"):
+                observability.mark_success(1)
+        self.assertTrue(self.trace_file.exists())
+        self.assertEqual(len(self.read_records()), 1)
+
+    def test_opt_out_disables_trace_file(self):
+        with patch.dict("os.environ", {observability.ENABLE_ENV: "0"}, clear=True):
             with observability.chat_request("test-model"):
                 observability.mark_success(1)
         self.assertFalse(self.trace_file.exists())
@@ -67,10 +74,29 @@ class ObservabilityTests(unittest.TestCase):
         self.assertEqual(record["citations_returned"], 1)
         self.assertEqual(record["outcome"], "success")
         self.assertEqual(set(record), {
-            "timestamp_utc", "request_id", "overall_duration_ms", "retrieval_duration_ms", "llm_duration_ms",
-            "retrieval_path", "retrieved_chunk_count", "citations_returned", "used_fallback", "fallback_reason",
-            "outcome", "model", "prompt_tokens", "completion_tokens", "total_tokens",
+            "timestamp_utc", "request_id", "session_id", "overall_duration_ms", "retrieval_duration_ms",
+            "llm_duration_ms", "retrieval_path", "retrieved_chunk_count", "citations_returned",
+            "used_fallback", "fallback_reason", "outcome", "model", "prompt_tokens",
+            "completion_tokens", "total_tokens",
         })
+        self.assertEqual(record["session_id"], observability.ANONYMOUS_SESSION)
+
+    def test_session_id_is_sanitized_to_anonymous_when_missing_or_malformed(self):
+        valid = "0f3a1c2e-9d44-4b2a-8e61-7c1d2e3f4a5b"
+        cases = [
+            (None, observability.ANONYMOUS_SESSION),
+            ("", observability.ANONYMOUS_SESSION),
+            ("   ", observability.ANONYMOUS_SESSION),
+            ("no/slash/allowed", observability.ANONYMOUS_SESSION),
+            ("a" * 65, observability.ANONYMOUS_SESSION),
+            (valid, valid),
+        ]
+        for raw, expected in cases:
+            with self.subTest(raw=raw):
+                with patch.dict("os.environ", {observability.ENABLE_ENV: "1"}, clear=True):
+                    with observability.chat_request("model", session_id=raw):
+                        observability.mark_success(0)
+                self.assertEqual(self.read_records()[-1]["session_id"], expected)
 
     def test_missing_usage_is_null_and_fallback_reason_is_recorded(self):
         with patch.dict("os.environ", {observability.ENABLE_ENV: "1"}, clear=True):

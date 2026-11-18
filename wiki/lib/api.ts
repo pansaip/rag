@@ -306,6 +306,7 @@ export async function searchDocuments(
 export async function askQuestion(
   question: string,
   documentId?: string,
+  sessionId?: string,
 ): Promise<AIAnswer> {
   let response: Response;
   try {
@@ -315,6 +316,7 @@ export async function askQuestion(
       body: JSON.stringify({
         question,
         ...(documentId ? { document_id: documentId } : {}),
+        ...(sessionId ? { session_id: sessionId } : {}),
       }),
       cache: "no-store",
     });

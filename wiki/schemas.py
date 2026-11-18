@@ -36,6 +36,10 @@ class DocumentDeleteResponse(BaseModel):
 class ChatRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
     document_id: str | None = None
+    # Optional client-minted session ID (e.g. a UUID held by the browser tab for
+    # the life of the conversation). Used only to correlate observability
+    # traces; not stored in retrieval or answer state.
+    session_id: str | None = None
 
 
 class Citation(BaseModel):

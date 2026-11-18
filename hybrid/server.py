@@ -6,6 +6,7 @@ import os
 import re
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
@@ -32,11 +33,27 @@ for _env_candidate in [
 try:
     from .graph.store import SQLiteGraphStore
     from .ingestion import PdfIngestionError, extract_and_chunk_pdf
+    from .observability import (
+        chat_request,
+        mark_error,
+        mark_fallback,
+        mark_success,
+        record_llm,
+        record_retrieval,
+    )
     from .pipeline import index_hybrid_chunks, retrieve_hybrid
     from .vector import store as vector_store
 except (ImportError, ValueError):
     from graph.store import SQLiteGraphStore
     from ingestion import PdfIngestionError, extract_and_chunk_pdf
+    from observability import (
+        chat_request,
+        mark_error,
+        mark_fallback,
+        mark_success,
+        record_llm,
+        record_retrieval,
+    )
     from pipeline import index_hybrid_chunks, retrieve_hybrid
     from vector import store as vector_store
 DATA_DIR = Path(os.getenv("HYBRID_DATA_DIR", str(ROOT / "data"))).resolve()
@@ -108,6 +125,10 @@ class DocumentPdfResponse(BaseModel):
 class ChatRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
     document_id: str | None = None
+    # Optional client-minted session ID (e.g. a UUID held by the browser tab for
+    # the life of the conversation). Used only to correlate observability
+    # traces; not stored in retrieval or answer state.
+    session_id: str | None = None
 
 
 class Citation(BaseModel):
@@ -208,12 +229,24 @@ def _find_document_by_sha256(digest: str) -> dict[str, Any] | None:
 def _retrieve(question: str, document_id: str | None, top_k: int = 5) -> list[dict[str, Any]]:
     if document_id is not None:
         document_id = _document_uuid(document_id)
-    return retrieve_hybrid(
-        question,
-        vector_search=vector_store.search_chunks,
-        top_k=top_k,
-        document_id=document_id,
+    retrieval_started = time.perf_counter_ns()
+    try:
+        chunks = retrieve_hybrid(
+            question,
+            vector_search=vector_store.search_chunks,
+            top_k=top_k,
+            document_id=document_id,
+        )
+    except Exception:
+        record_retrieval("none", 0, (time.perf_counter_ns() - retrieval_started) / 1_000_000)
+        mark_error("retrieval_error")
+        raise
+    record_retrieval(
+        "vector_plus_graph" if chunks else "none",
+        len(chunks),
+        (time.perf_counter_ns() - retrieval_started) / 1_000_000,
     )
+    return chunks
 
 
 def _active_model() -> str:
@@ -242,6 +275,7 @@ def _qwen_client() -> OpenAI:
 
 def _answer_from_chunks(question: str, chunks: list[dict[str, Any]]) -> ChatResponse:
     if not chunks:
+        mark_fallback("empty_retrieval")
         answer = "ไม่พบข้อมูลที่เกี่ยวข้องในเอกสารที่เลือก จึงยังตอบคำถามนี้จากเอกสารไม่ได้" if re.search(r"[\u0e00-\u0e7f]", question) else "I couldn't find relevant information in the selected documents, so I can't answer from the available context."
         return ChatResponse(answer=answer, citations=[])
 
@@ -258,6 +292,7 @@ def _answer_from_chunks(question: str, chunks: list[dict[str, Any]]) -> ChatResp
             "text": text,
         })
     if not sources:
+        mark_fallback("empty_retrieval")
         return ChatResponse(answer="ไม่พบข้อความหลักฐานที่ใช้ตอบคำถามได้", citations=[])
 
     while len(json.dumps(sources, ensure_ascii=False, separators=(",", ":"))) > MAX_CONTEXT_CHARS:
@@ -272,8 +307,10 @@ def _answer_from_chunks(question: str, chunks: list[dict[str, Any]]) -> ChatResp
     )
     model = _active_model()
     effort = os.getenv("QWEN_REASONING_EFFORT", "medium").strip() or "medium"
-    client = _qwen_client()
+    llm_started = time.perf_counter_ns()
+    llm_response = None
     try:
+        client = _qwen_client()
         try:
             response = client.responses.create(
                 model=model,
@@ -283,6 +320,7 @@ def _answer_from_chunks(question: str, chunks: list[dict[str, Any]]) -> ChatResp
                 temperature=float(os.getenv("QWEN_TEMPERATURE", "0.7")),
                 reasoning={"effort": effort},
             )
+            llm_response = response
             answer = (getattr(response, "output_text", None) or "").strip()
         except (AttributeError, Exception):
             # Fallback for standard OpenAI-compatible chat completions endpoints
@@ -295,14 +333,21 @@ def _answer_from_chunks(question: str, chunks: list[dict[str, Any]]) -> ChatResp
                 max_tokens=MAX_OUTPUT_TOKENS,
                 temperature=float(os.getenv("QWEN_TEMPERATURE", "0.7")),
             )
+            llm_response = chat_response
             answer = (chat_response.choices[0].message.content or "").strip()
     except HTTPException:
+        mark_error("missing_llm_configuration")
         raise
     except Exception as exc:
+        record_llm((time.perf_counter_ns() - llm_started) / 1_000_000)
+        mark_error("model_error")
         raise HTTPException(status_code=502, detail=f"The LLM endpoint could not complete the request: {exc}") from None
 
     if not answer:
+        record_llm((time.perf_counter_ns() - llm_started) / 1_000_000)
+        mark_error("empty_model_response")
         raise HTTPException(status_code=502, detail="The LLM endpoint returned an empty answer")
+    record_llm((time.perf_counter_ns() - llm_started) / 1_000_000, llm_response)
     by_id = {source["source_id"]: source for source in sources}
     used_ids: list[str] = []
 
@@ -325,6 +370,7 @@ def _answer_from_chunks(question: str, chunks: list[dict[str, Any]]) -> ChatResp
         )
         for source_id in used_ids
     ]
+    mark_success(len(citations))
     return ChatResponse(answer=answer, citations=citations)
 
 
@@ -463,8 +509,9 @@ def search_documents(request: SearchRequest) -> dict[str, list[SearchResult]]:
 def chat(request: ChatRequest) -> ChatResponse:
     if not request.question.strip():
         raise HTTPException(status_code=422, detail="Question must not be blank")
-    chunks = _retrieve(request.question, request.document_id)
-    return _answer_from_chunks(request.question, chunks)
+    with chat_request(_active_model(), session_id=request.session_id):
+        chunks = _retrieve(request.question, request.document_id)
+        return _answer_from_chunks(request.question, chunks)
 
 
 if __name__ == "__main__":

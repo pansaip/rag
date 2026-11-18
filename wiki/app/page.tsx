@@ -70,6 +70,14 @@ export default function Home() {
   const [previewError, setPreviewError] = useState("");
   const [savingPdfFor, setSavingPdfFor] = useState("");
   const [question, setQuestion] = useState("");
+  // One session per page load: the ID is minted once and sent with every chat
+  // request so the backend can correlate this conversation's observability
+  // traces. (No "new chat" action exists yet, so a reload starts a new session.)
+  const [sessionId] = useState(() =>
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : Math.random().toString(36).slice(2, 10),
+  );
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [sending, setSending] = useState(false);
   const [chatError, setChatError] = useState("");
@@ -270,7 +278,7 @@ export default function Home() {
     setSending(true);
     setTurns((current) => [...current, { id, question: text, loading: true }]);
     try {
-      const result = await askQuestion(text, selectedDocumentId || undefined);
+      const result = await askQuestion(text, selectedDocumentId || undefined, sessionId);
       setTurns((current) => current.map((turn) => turn.id === id ? { ...turn, loading: false, answer: result.answer, citations: result.citations } : turn));
     } catch (error) {
       const message = error instanceof Error ? error.message : "The request failed. Please try again.";

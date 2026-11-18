@@ -353,7 +353,7 @@ async def attach_document_pdf(document_id: str, file: UploadFile = File(...)) ->
 @app.post("/chat", response_model=ChatResponse)
 def chat(request: ChatRequest) -> ChatResponse:
     """Retrieve evidence and generate an answer grounded in those sources."""
-    with observability.chat_request(os.getenv("LLM_MODEL")):
+    with observability.chat_request(os.getenv("LLM_MODEL"), session_id=request.session_id):
         if not request.question.strip():
             raise HTTPException(status_code=422, detail="Question must not be blank")
 

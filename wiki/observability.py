@@ -1,4 +1,4 @@
-"""Opt-in, privacy-conscious request traces for the local LLM Wiki chat API."""
+"""Privacy-conscious request traces (on by default) for the local LLM Wiki chat API."""
 
 from __future__ import annotations
 
@@ -19,12 +19,27 @@ _DATA_DIR = Path(os.getenv("WIKI_DATA_DIR", str(Path(__file__).resolve().parent 
 TRACE_PATH = _DATA_DIR / "observability" / "chat_traces.jsonl"
 _WRITE_LOCK = threading.Lock()
 _SAFE_MODEL = re.compile(r"^[A-Za-z0-9._:/-]{1,128}$")
+# Session IDs are client-minted (frontend) and echoed back verbatim; the
+# allowlist keeps them to an opaque correlation token that can never carry
+# request/document content into the trace.
+_SAFE_SESSION = re.compile(r"^[A-Za-z0-9-]{1,64}$")
+ANONYMOUS_SESSION = "anonymous"
 RETRIEVAL_PATHS = {"vector", "wiki", "wiki_plus_vector", "none"}
 
 
 def _safe_model(value: str | None) -> str | None:
     model = (value or "").strip()
     return model if _SAFE_MODEL.fullmatch(model) else None
+
+
+def _safe_session(value: str | None) -> str:
+    """Reduce a client-supplied session ID to an opaque correlation token.
+
+    Missing or non-conforming values map to :data:`ANONYMOUS_SESSION` so a
+    request is still groupable (as an anonymous session) rather than dropped.
+    """
+    session = (value or "").strip()
+    return session if _SAFE_SESSION.fullmatch(session) else ANONYMOUS_SESSION
 
 
 def _token_value(value: Any) -> int | None:
@@ -49,11 +64,13 @@ def token_usage(response: Any) -> tuple[int | None, int | None, int | None]:
 class ChatTrace:
     """Mutable metadata for one request; never stores user or document content."""
 
-    def __init__(self, model: str | None) -> None:
-        self.enabled = os.getenv(ENABLE_ENV) == "1"
+    def __init__(self, model: str | None, session_id: str | None = None) -> None:
+        # Tracing is on by default (metadata-only); set <APP>_ENABLE_OBSERVABILITY=0 to opt out.
+        self.enabled = os.getenv(ENABLE_ENV, "1") != "0"
         self.started = time.perf_counter_ns()
         self.timestamp = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
         self.request_id = str(uuid4())
+        self.session_id = _safe_session(session_id)
         self.model = _safe_model(model)
         self.retrieval_duration_ms: float | None = None
         self.llm_duration_ms: float | None = None
@@ -93,6 +110,7 @@ class ChatTrace:
         return {
             "timestamp_utc": self.timestamp,
             "request_id": self.request_id,
+            "session_id": self.session_id,
             "overall_duration_ms": round(max(0, time.perf_counter_ns() - self.started) / 1_000_000, 3),
             "retrieval_duration_ms": self.retrieval_duration_ms,
             "llm_duration_ms": self.llm_duration_ms,
@@ -129,9 +147,9 @@ _CURRENT_TRACE: contextvars.ContextVar[ChatTrace | None] = contextvars.ContextVa
 
 
 @contextmanager
-def chat_request(model: str | None = None) -> Iterator[ChatTrace | None]:
-    """Collect and persist one trace only when the opt-in flag is enabled."""
-    trace = ChatTrace(model)
+def chat_request(model: str | None = None, session_id: str | None = None) -> Iterator[ChatTrace | None]:
+    """Collect and persist one trace unless disabled via the opt-out flag."""
+    trace = ChatTrace(model, session_id=session_id)
     if not trace.enabled:
         yield None
         return

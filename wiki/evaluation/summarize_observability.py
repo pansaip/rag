@@ -22,11 +22,13 @@ LATENCY_FIELDS = (
 )
 TOKEN_FIELDS = ("prompt_tokens", "completion_tokens", "total_tokens")
 EXPECTED_FIELDS = {
-    "timestamp_utc", "request_id", "overall_duration_ms", "retrieval_duration_ms",
+    "timestamp_utc", "request_id", "session_id", "overall_duration_ms", "retrieval_duration_ms",
     "llm_duration_ms", "retrieval_path", "retrieved_chunk_count", "citations_returned",
     "used_fallback", "fallback_reason", "outcome", "model", "prompt_tokens",
     "completion_tokens", "total_tokens",
 }
+ANONYMOUS_SESSION = "anonymous"
+MAX_SESSION_ROWS = 10
 
 
 def _number(value: Any) -> int | float | None:
@@ -127,6 +129,45 @@ def summarize_records(records: Iterable[dict[str, Any]], malformed_lines: int = 
         }:
             reason_counts[reason] = reason_counts.get(reason, 0) + 1
 
+    # Per-session grouping (a session is the client-minted session_id echoed on
+    # each request; absent/invalid IDs are recorded as the anonymous session).
+    sessions_raw: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        sid = row.get("session_id")
+        sid = sid if isinstance(sid, str) and sid else ANONYMOUS_SESSION
+        info = sessions_raw.setdefault(sid, {
+            "requests": 0, "outcomes": {o: 0 for o in OUTCOMES},
+            "first_ts": None, "last_ts": None, "total_tokens": 0, "token_samples": 0,
+        })
+        info["requests"] += 1
+        outcome = row.get("outcome")
+        if outcome in OUTCOMES:
+            info["outcomes"][outcome] += 1
+        ts = row.get("timestamp_utc")
+        if isinstance(ts, str) and ts:
+            if info["first_ts"] is None or ts < info["first_ts"]:
+                info["first_ts"] = ts
+            if info["last_ts"] is None or ts > info["last_ts"]:
+                info["last_ts"] = ts
+        total_tokens = _count(row.get("total_tokens"))
+        if total_tokens is not None:
+            info["total_tokens"] += total_tokens
+            info["token_samples"] += 1
+    session_rows = [
+        {
+            "session_id": sid,
+            "requests": info["requests"],
+            "outcomes": {k: v for k, v in info["outcomes"].items() if v},
+            "first_request_utc": info["first_ts"],
+            "last_request_utc": info["last_ts"],
+            "total_tokens": info["total_tokens"] if info["token_samples"] else None,
+        }
+        for sid, info in sessions_raw.items()
+    ]
+    session_rows.sort(key=lambda r: (r["last_request_utc"] or "", r["session_id"]))
+    session_count = len(sessions_raw)
+    # Most recently active sessions first (bounded, so the report stays small).
+    recent_sessions = session_rows[-MAX_SESSION_ROWS:][::-1]
     latency = {
         field: _distribution(latency_values[field], latency_missing[field])
         for field in LATENCY_FIELDS
@@ -143,6 +184,10 @@ def summarize_records(records: Iterable[dict[str, Any]], malformed_lines: int = 
             "malformed_json_lines": malformed_lines,
             "non_object_json_lines": non_object_lines,
             "incomplete_records": incomplete_records,
+        },
+        "sessions": {
+            "session_count": session_count,
+            "recent_sessions": recent_sessions,
         },
         "requests_by_outcome": outcomes,
         "requests_by_retrieval_path": paths,
@@ -162,6 +207,7 @@ def summarize_records(records: Iterable[dict[str, Any]], malformed_lines: int = 
         "token_usage": tokens,
         "fallback_reason_counts": reason_counts,
         "definitions": {
+            "sessions": "grouped by the client-minted session_id on each record; absent/invalid IDs form a single 'anonymous' session; recent_sessions is bounded to the most recently active ones",
             "fallback_rate": "fallback_requests / requests with a boolean used_fallback field",
             "citation_presence_rate": "requests with citations_returned > 0 / requests with a non-negative integer citations_returned field",
             "latency_percentile": "P95 uses nearest-rank (ceil(0.95*n)); only finite, non-negative observed values are included",
@@ -209,6 +255,22 @@ def render_markdown(summary: dict[str, Any]) -> str:
         "| Outcome | Requests |", "|---|---:|",
     ]
     lines.extend(f"| {key} | {count} |" for key, count in summary["requests_by_outcome"].items())
+    sessions = summary.get("sessions", {})
+    lines.extend(["", "## Sessions", "",
+                  f"- Distinct sessions (by `session_id`): {sessions.get('session_count', 0)} "
+                  f"(most recent shown; `{ANONYMOUS_SESSION}` = requests without a valid session ID)"])
+    recent = sessions.get("recent_sessions", [])
+    if recent:
+        lines.extend(["", "| Session | Requests | Success | Fallback | Error | First | Last | Total tokens |",
+                      "|---|---:|---:|---:|---:|---|---|---:|"])
+        for row in recent:
+            outcomes = row["outcomes"]
+            lines.append(
+                f"| `{row['session_id']}` | {row['requests']} | {outcomes.get('success', 0)} | "
+                f"{outcomes.get('fallback', 0)} | {outcomes.get('error', 0)} | "
+                f"{row['first_request_utc']} | {row['last_request_utc']} | "
+                f"{'n/a' if row['total_tokens'] is None else row['total_tokens']} |"
+            )
     lines.extend(["", "## Requests by retrieval path", "", "| Path | Requests |", "|---|---:|"])
     lines.extend(f"| {key} | {count} |" for key, count in summary["requests_by_retrieval_path"].items())
     lines.extend(["", "## Latency (milliseconds)", "", "| Metric | Observed | Missing | Average | Median | P95 |", "|---|---:|---:|---:|---:|---:|"])

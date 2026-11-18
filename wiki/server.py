@@ -321,7 +321,7 @@ def search_documents(request: SearchRequest) -> SearchResponse:
 def chat(request: ChatRequest) -> ChatResponse:
     if not request.question.strip():
         raise HTTPException(status_code=422, detail="Question must not be blank")
-    with chat_request(os.getenv("LLM_MODEL", "")):
+    with chat_request(os.getenv("LLM_MODEL", ""), session_id=request.session_id):
         try:
             return ChatResponse(**answer_question(request.question, request.document_id))
         except RAGServiceError as exc:

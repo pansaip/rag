@@ -102,9 +102,12 @@ def summarize(records: list[dict[str, Any]], *, bucket_seconds: int) -> dict[str
             "overall_ms": [], "retrieval_ms": [], "llm_ms": [],
             "citations_returned": 0, "retrieved_chunks": 0,
             "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0,
-            "token_samples": 0,
+            "token_samples": 0, "sessions": set(),
         })
         bucket["requests"] += 1
+        session_id = record.get("session_id")
+        if isinstance(session_id, str) and session_id:
+            bucket["sessions"].add(session_id)
         outcome = str(record.get("outcome"))
         if outcome in bucket["outcomes"]:
             bucket["outcomes"][outcome] += 1
@@ -141,6 +144,7 @@ def summarize(records: list[dict[str, Any]], *, bucket_seconds: int) -> dict[str
         rows.append({
             "bucket": key,
             "requests": requests,
+            "sessions": len(bucket["sessions"]),
             "success": successes,
             "fallback": fallbacks,
             "error": errors,
@@ -157,14 +161,19 @@ def summarize(records: list[dict[str, Any]], *, bucket_seconds: int) -> dict[str
 
     all_overall: list[float] = []
     error_total = 0
+    all_sessions: set[str] = set()
     for record in records:
         value = record.get("overall_duration_ms")
         if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
             all_overall.append(float(value))
         if record.get("outcome") == "error":
             error_total += 1
+        session_id = record.get("session_id")
+        if isinstance(session_id, str) and session_id:
+            all_sessions.add(session_id)
     overall = {
         "requests": total,
+        "sessions": len(all_sessions),
         "error_rate": (error_total / total) if total else None,
         "overall_ms_p50": _percentile(all_overall, 50),
         "overall_ms_p95": _percentile(all_overall, 95),
@@ -192,21 +201,22 @@ def render_markdown(report: dict[str, Any]) -> str:
         "",
         f"- Bucket: **{report['bucket_seconds']}s**",
         f"- Trace records: **{report['trace_records']}** (malformed: {report['malformed_records']})",
+        f"- Distinct sessions: **{report['overall']['sessions']}** (client-minted session IDs)",
         f"- Overall error rate: **{err}**",
     ]
-    lines.extend(["", "| Bucket | Requests | Success | Fallback | Error | Error% | P50 ms | P95 ms | Citations | Tokens |",
-                  "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"])
+    lines.extend(["", "| Bucket | Requests | Sessions | Success | Fallback | Error | Error% | P50 ms | P95 ms | Citations | Tokens |",
+                  "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"])
     for row in report["buckets"]:
         def cell(value: Any, fmt: str = "{}") -> str:
             return "n/a" if value is None else fmt.format(value)
         lines.append(
-            f"| {row['bucket']} | {row['requests']} | {row['success']} | {row['fallback']} | "
+            f"| {row['bucket']} | {row['requests']} | {row['sessions']} | {row['success']} | {row['fallback']} | "
             f"{row['error']} | {cell(row['error_rate'], '{:.1%}')} | "
             f"{cell(row['overall_ms_p50'], '{:.0f}')} | {cell(row['overall_ms_p95'], '{:.0f}')} | "
             f"{row['citations_returned']} | {cell(row['total_tokens'], '{:d}')} |"
         )
     if not report["buckets"]:
-        lines.append("| (no trace data) | | | | | | | | | |")
+        lines.append("| (no trace data) | | | | | | | | | | |")
     lines.extend(["", "## Retrieval-path mix (all buckets)", ""])
     mix = {p: 0 for p in RETRIEVAL_PATHS}
     for row in report["buckets"]:

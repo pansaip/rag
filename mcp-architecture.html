@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RAG Project — MCP Architecture</title>
+<style>
+  body {
+    margin: 0;
+    padding: 2rem;
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: #0f172a;
+    color: #e2e8f0;
+  }
+  h1 {
+    font-size: 1.4rem;
+    font-weight: 600;
+    margin: 0 0 0.25rem;
+  }
+  p.sub {
+    margin: 0 0 1.5rem;
+    color: #94a3b8;
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+  .diagram {
+    background: #1e293b;
+    border-radius: 12px;
+    padding: 1.5rem;
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
+    overflow-x: auto;
+  }
+  .legend {
+    margin-top: 1.25rem;
+    font-size: 0.85rem;
+    color: #94a3b8;
+    line-height: 1.5;
+  }
+  .legend code {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 4px;
+    padding: 0.02rem 0.3rem;
+    color: #7dd3fc;
+    font-size: 0.85em;
+  }
+  .note {
+    margin-top: 1rem;
+    font-size: 0.82rem;
+    color: #cbd5e1;
+    background: #0f2540;
+    border-left: 3px solid #3b82f6;
+    border-radius: 6px;
+    padding: 0.6rem 0.8rem;
+    line-height: 1.5;
+  }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+</head>
+<body>
+  <h1>RAG Project — MCP Architecture</h1>
+  <p class="sub">
+     An MCP host (e.g. Claude Code / any MCP client) connects to two
+     read-only, stdio MCP servers: the <strong>Document MCP</strong>
+     (<code>docmcp/</code>), which indexes and serves the monorepo's
+     <code>.md</code>, <code>.txt</code> and <code>.pdf</code> documents, and the
+     <strong>PostgreSQL MCP</strong> (<code>pgmcp/</code>), which exposes an external
+     PostgreSQL database for schema exploration and read-only queries.
+  </p>
+
+  <div class="diagram">
+    <pre class="mermaid">
+flowchart TB
+    CLIENT(["MCP Client / Host<br/>Claude Code · any MCP client"])
+
+    subgraph MCP["Document MCP  (docmcp/)"]
+        direction TB
+        SRV["MCP server<br/>stdio · JSON-RPC"]
+        T1["list_documents<br/>all doc paths"]
+        T2["search_documents<br/>full-text · ranked + snippets"]
+        T3["read_document<br/>full text by repo-relative path"]
+        C["read-only<br/>.md .txt .pdf only<br/>path-escape rejected"]
+        SRV --- T1
+        SRV --- T2
+        SRV --- T3
+        SRV --- C
+    end
+
+    subgraph SOURCES["Data sources — repository root"]
+        direction LR
+        VANID["vani/ docs"]
+        HYBRIDD["hybrid/ docs"]
+        WIKID["wiki/ docs"]
+        DOCS["docs/ (shared)"]
+    end
+
+    subgraph PG["PostgreSQL MCP  (pgmcp/)"]
+        direction TB
+        PSRV["MCP server<br/>stdio · JSON-RPC"]
+        PT1["list_schemas · list_tables"]
+        PT2["describe_table · sample_rows"]
+        PT3["run_query · explain_query"]
+        PGC["read-only<br/>BEGIN READ ONLY per query<br/>+ sqlguard"]
+        PSRV --- PT1
+        PSRV --- PT2
+        PSRV --- PT3
+        PSRV --- PGC
+    end
+
+    PGDB[("PostgreSQL<br/>via PG_DATABASE_URL")]
+
+    CLIENT -- "MCP protocol (stdio)" --> MCP
+    CLIENT -- "MCP protocol (stdio)" --> PG
+    MCP -- "walk files · search · read content" --> SOURCES
+    PG -- "schema exploration · SELECT only" --> PGDB
+    </pre>
+  </div>
+
+  <div class="legend">
+    <strong>Document MCP</strong> (<code>docmcp/</code>) is read-only and restricted to
+    <code>.md</code>, <code>.txt</code> and <code>.pdf</code> files under the repository
+    root. It exposes three tools:
+    <code>list_documents</code> (every doc path),
+    <code>search_documents</code> (deterministic word-frequency full-text search with
+    snippets), and <code>read_document</code> (full text of one file by repo-relative
+    path). Path traversal outside the root and other file types are rejected.<br>
+    It walks the tree on every call (no stale cache) and speaks MCP over
+    <strong>stdio</strong>, so it is launched by an MCP host rather than talked to
+    directly: <code>python -m docmcp.server</code> (from the repository root).
+  </div>
+
+  <div class="legend">
+    <strong>PostgreSQL MCP</strong> (<code>pgmcp/</code>) is read-only and lets an MCP
+    client explore a PostgreSQL schema and run read-only SQL. It exposes six tools:
+    <code>list_schemas</code>, <code>list_tables</code> (row estimates + sizes),
+    <code>describe_table</code> (columns, keys, constraints, indexes),
+    <code>sample_rows</code>, <code>run_query</code> (any read-only
+    <code>SELECT</code>/<code>WITH</code>/<code>TABLE</code>), and
+    <code>explain_query</code> (execution plan, optional <code>ANALYZE</code>).
+    Read-only is enforced in layers: every statement runs inside an explicit
+    <code>BEGIN READ ONLY</code> transaction (PostgreSQL refuses writes with
+    SQLSTATE <code>25006</code>), and free-form queries additionally pass
+    <code>pgmcp/sqlguard.py</code> (one statement, no <code>;</code>, no
+    <code>COPY</code>, no DML/DDL). The target database is selected with
+    <code>PG_DATABASE_URL</code>; the driver is <code>pg8000</code> (pure Python).
+    Launched like the Document MCP: <code>python -m pgmcp.server</code> from the
+    repository root.
+  </div>
+
+  <div class="note">
+    The two MCP servers are independent nodes: the <strong>Document MCP</strong> reads
+    the repository's local files, while the <strong>PostgreSQL MCP</strong> reads an
+    external PostgreSQL database supplied via <code>PG_DATABASE_URL</code> (the apps
+    themselves keep vector/document state local — embedded Qdrant for vectors, SQLite
+    for documents / graph / wiki — so the PostgreSQL MCP is optional and only active
+    when a <code>PG_DATABASE_URL</code> is configured).
+  </div>
+
+<script>
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: 'dark',
+    flowchart: { curve: 'basis', useMaxWidth: true },
+    themeVariables: {
+      primaryColor: '#334155',
+      primaryTextColor: '#e2e8f0',
+      primaryBorderColor: '#475569',
+      lineColor: '#64748b',
+      secondaryColor: '#1e3a5f',
+      tertiaryColor: '#0f2540'
+    }
+  });
+</script>
+</body>
+</html>

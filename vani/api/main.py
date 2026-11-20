@@ -270,6 +270,7 @@ async def upload_document(file: UploadFile = File(...)) -> DocumentUploadRespons
                 store_chunks(chunks)
             except Exception as exc:
                 try:
+                    logger.exception("Document indexing failed")
                     points_may_exist = indexed_document_exists(document_id)
                 except Exception as lookup_error:
                     # Retain the original and digest if Qdrant's commit state is uncertain.

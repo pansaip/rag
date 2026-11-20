@@ -17,7 +17,7 @@ Upload PDFs through the workspace; the backend stores the source PDF and indexes
 
 ## Configure models and run the API
 
-Edit `.env` to set `LLM_API_KEY`, `LLM_BASE_URL`, and `LLM_MODEL` for an OpenAI Responses API compatible endpoint. The default base URL points to OpenAI; change it to your model provider's endpoint when needed. Embeddings use FastEmbed locally by default. To use a remote OpenAI-compatible embeddings service, set `EMBEDDING_BASE_URL`, `EMBEDDING_API_KEY`, `EMBEDDING_MODEL`, and `EMBEDDING_DIMENSIONS`. The dimensions must match the service output. Different embedding configurations use separate Qdrant collections, so upload documents again after changing embedding settings. OCR settings are reserved for a future OCR integration; PDF ingestion currently reads embedded text only.
+Edit `.env` to set `LLM_API_KEY`, `LLM_BASE_URL`, and `LLM_MODEL` for an OpenAI Responses API compatible endpoint. The default base URL points to OpenAI; change it to your model provider's endpoint when needed. Embeddings run through a remote OpenAI-compatible embeddings service (no local model); set `EMBEDDING_BASE_URL`, `EMBEDDING_API_KEY`, `EMBEDDING_MODEL`, and `EMBEDDING_DIMENSIONS`. Different embedding configurations use separate Qdrant collections, so upload documents again after changing embedding settings. OCR settings are reserved for a future OCR integration; PDF ingestion currently reads embedded text only.
 
 Keep the LLM key in this backend file; never use a `NEXT_PUBLIC_` variable for it.
 

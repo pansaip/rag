@@ -440,12 +440,20 @@ def answer_question(question: str, document_id: str | None = None) -> dict[str, 
 
     llm_started = time.perf_counter_ns()
     try:
-        response = _get_openai_client(api_key, base_url).responses.create(
-            model=model,
-            instructions=SYSTEM_INSTRUCTION,
-            input=prompt,
-            max_output_tokens=MAX_OUTPUT_TOKENS,
-        )
+        # The configured model is a reasoning model: its private chain-of-thought
+        # shares the output-token budget with the answer. A short budget can be
+        # spent entirely on reasoning, so the API returns status=incomplete with
+        # empty output_text. Escalate the budget on that outcome; anything else
+        # is a genuine provider error handled by the existing branches below.
+        for max_output_tokens in (MAX_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS * 2):
+            response = _get_openai_client(api_key, base_url).responses.create(
+                model=model,
+                instructions=SYSTEM_INSTRUCTION,
+                input=prompt,
+                max_output_tokens=max_output_tokens,
+            )
+            if (response.output_text or "").strip() or getattr(response, "status", None) != "incomplete":
+                break
     except Exception as exc:
         observability.record_llm((time.perf_counter_ns() - llm_started) / 1_000_000)
         observability.mark_error("model_error")
@@ -490,7 +498,11 @@ def answer_question(question: str, document_id: str | None = None) -> dict[str, 
             fallback_reason="empty_model_response",
         )
         observability.mark_error("empty_model_response")
-        raise RAGServiceError(502, "The LLM endpoint returned no answer. Please try again.")
+        raise RAGServiceError(
+            502,
+            "The LLM endpoint returned no answer after two attempts. The model may have used its "
+            "whole output budget on hidden reasoning for this question; please try again.",
+        )
 
     source_by_id = {source["source_id"]: source for source in sources}
     used_ids: list[str] = []

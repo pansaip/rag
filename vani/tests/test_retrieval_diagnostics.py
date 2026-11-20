@@ -10,11 +10,6 @@ from fastapi import HTTPException
 from api import main, vector_store
 
 
-class FakeModel:
-    def embed(self, _texts):
-        yield SimpleNamespace(tolist=lambda: [0.1] * vector_store.VECTOR_SIZE)
-
-
 class FakeQdrant:
     def __init__(self):
         self.query = None
@@ -46,7 +41,7 @@ class RetrievalDiagnosticTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, \
                 patch.object(vector_store, "DATA_PATH", Path(directory)), \
                 patch.object(vector_store, "_open_qdrant_client", return_value=fake), \
-                patch.object(vector_store, "get_embedding_model", return_value=FakeModel()):
+                patch.object(vector_store, "_embed_texts", return_value=[[0.1] * vector_store.VECTOR_SIZE]):
             matches = vector_store.diagnostic_search_chunks("question", 10, DOC_ID)
             first_page = vector_store.diagnostic_first_page_chunks(DOC_ID)
 

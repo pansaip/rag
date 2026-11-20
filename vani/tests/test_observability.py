@@ -32,6 +32,23 @@ class FakeClient:
         self.responses = FakeResponses(response)
 
 
+class SequenceResponses:
+    """Returns one canned response per call and records the request kwargs."""
+
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.calls = []
+
+    def create(self, **kwargs):
+        self.calls.append(kwargs)
+        return self.responses.pop(0)
+
+
+class SequenceClient:
+    def __init__(self, responses):
+        self.responses = SequenceResponses(responses)
+
+
 class ObservabilityTests(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
@@ -201,6 +218,70 @@ class ObservabilityTests(unittest.TestCase):
         self.assertNotIn("secret-key", raw)
         self.assertEqual(self.read_records()[0]["outcome"], "error")
         self.assertEqual(self.read_records()[0]["fallback_reason"], "model_error")
+
+    def _llm_env_patch(self):
+        return patch.dict("os.environ", {
+            observability.ENABLE_ENV: "1", "LLM_API_KEY": "secret-key", "LLM_MODEL": "mock-model",
+        }, clear=True)
+
+    @staticmethod
+    def _fake_response(output_text, status="completed"):
+        return SimpleNamespace(
+            output_text=output_text,
+            status=status,
+            usage=SimpleNamespace(input_tokens=10, output_tokens=2, total_tokens=12),
+        )
+
+    def test_reasoning_budget_exhaustion_retries_with_larger_budget(self):
+        """A reasoning model that spends the whole budget on hidden thinking
+        returns status=incomplete with empty output_text; the next attempt must
+        use a larger budget and the recovered answer must be returned."""
+        exhausted = self._fake_response("", status="incomplete")
+        recovered = self._fake_response("Grounded answer [S1].", status="completed")
+        with self._llm_env_patch(), \
+                patch.object(qa, "search_chunks", return_value=[CHUNK]), \
+                patch.object(qa, "_get_openai_client", return_value=SequenceClient([exhausted, recovered])), \
+                observability.chat_request("mock-model"):
+            result = qa.answer_question("private user question", DOCUMENT_ID)
+        self.assertEqual(result["answer"], "Grounded answer [S1].")
+        self.assertEqual(len(result["citations"]), 1)
+        record = self.read_records()[0]
+        self.assertEqual(record["outcome"], "success")
+        # The trace must reflect the final (successful) call's usage, not the exhausted one.
+        self.assertEqual(record["completion_tokens"], 2)
+
+    def test_reasoning_budget_exhaustion_twice_raises_private_502(self):
+        """If both budget attempts are exhausted by reasoning, surface a private
+        502 (no provider detail leaks) and record the outcome."""
+        exhausted = lambda: self._fake_response("", status="incomplete")
+        client = SequenceClient([exhausted(), exhausted()])
+        with self._llm_env_patch(), \
+                patch.object(qa, "search_chunks", return_value=[CHUNK]), \
+                patch.object(qa, "_get_openai_client", return_value=client), \
+                observability.chat_request("mock-model"):
+            with self.assertRaises(qa.RAGServiceError) as ctx:
+                qa.answer_question("private question", DOCUMENT_ID)
+        self.assertEqual(ctx.exception.status_code, 502)
+        self.assertEqual(len(client.responses.calls), 2)
+        # Both attempts escalate: first at the base budget, second at double.
+        self.assertEqual(client.responses.calls[0]["max_output_tokens"], qa.MAX_OUTPUT_TOKENS)
+        self.assertEqual(client.responses.calls[1]["max_output_tokens"], qa.MAX_OUTPUT_TOKENS * 2)
+        raw = self.trace_file.read_text(encoding="utf-8")
+        self.assertEqual(self.read_records()[0]["outcome"], "error")
+        self.assertEqual(self.read_records()[0]["fallback_reason"], "empty_model_response")
+        self.assertNotIn("secret-key", raw)
+
+    def test_non_incomplete_empty_response_does_not_retry(self):
+        """An empty answer with status != 'incomplete' is a genuine provider
+        anomaly: do not burn a second call, just surface the 502."""
+        empty = self._fake_response("", status="completed")
+        client = SequenceClient([empty])
+        with self._llm_env_patch(), \
+                patch.object(qa, "search_chunks", return_value=[CHUNK]), \
+                patch.object(qa, "_get_openai_client", return_value=client):
+            with self.assertRaises(qa.RAGServiceError):
+                qa.answer_question("private question", DOCUMENT_ID)
+        self.assertEqual(len(client.responses.calls), 1)
 
 
 if __name__ == "__main__":

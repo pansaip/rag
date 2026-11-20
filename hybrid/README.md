@@ -7,7 +7,7 @@ The Hybrid RAG application is an independent document-chat application combining
 - `server.py` — FastAPI application providing document upload, deduplication, retrieval, PDF viewing, and Qwen-grounded chat endpoints (default port `8001`).
 - `pipeline.py` — Coordinates vector retrieval, graph retrieval, and rank fusion.
 - `graph/` — Deterministic entity-relation extraction (`extraction.py`), SQLite graph fact persistence (`store.py`), indexing (`indexing.py`), and entity-based graph chunk retrieval (`retrieval.py`).
-- `vector/` — FastEmbed / Qdrant vector indexing and retrieval adapter (`store.py`, `retrieval.py`).
+- `vector/` — Qdrant vector indexing and retrieval adapter backed by the remote bge-m3 embeddings endpoint (`store.py`, `retrieval.py`).
 - `fusion/` — Reciprocal Rank Fusion (RRF) for merging and deduplicating ranked evidence candidates (`rank.py`).
 - `ingestion.py` — PDF text extraction and chunking with source metadata.
 - `app/` & `lib/` — Next.js document-chat UI with continuous PDF reader, inline citation markers, and document management.
@@ -17,9 +17,9 @@ The Hybrid RAG application is an independent document-chat application combining
 
 Copy `.env.example` to `.env` in `hybrid/` and set:
 
-- `DASHSCOPE_API_KEY` or `QWEN_API_KEY`: Alibaba Cloud Model Studio API key.
-- `QWEN_BASE_URL`: OpenAI-compatible endpoint URL for Qwen models.
-- `QWEN_MODEL`: Model ID (e.g. `qwen3.8-max`).
+- `LLM_API_KEY` (aliases `QWEN_API_KEY`, `DASHSCOPE_API_KEY`): API key for the LLM endpoint.
+- `LLM_BASE_URL` (alias `QWEN_BASE_URL`): OpenAI-compatible endpoint URL (defaults to DashScope).
+- `LLM_MODEL` (alias `QWEN_MODEL`): Model ID (e.g. `ptm-qwen-3.8-27b-vv`). Required — chat answers are disabled until it is set.
 - `NEXT_PUBLIC_API_BASE_URL`: Backend URL for the frontend (default `http://127.0.0.1:8001`).
 
 ## Running the Application

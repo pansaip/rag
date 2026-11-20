@@ -249,11 +249,11 @@ def _retrieve(question: str, document_id: str | None, top_k: int = 5) -> list[di
     return chunks
 
 
-def _active_model() -> str:
+def _active_model() -> str | None:
     return (
         os.getenv("QWEN_MODEL", "").strip()
         or os.getenv("LLM_MODEL", "").strip()
-        or "qwen3.8-max"
+        or None
     )
 
 
@@ -375,7 +375,7 @@ def _answer_from_chunks(question: str, chunks: list[dict[str, Any]]) -> ChatResp
 
 
 @app.get("/health")
-def health() -> dict[str, str]:
+def health() -> dict[str, str | None]:
     return {"status": "ok", "model": _active_model()}
 
 

@@ -3,7 +3,7 @@ uvicorn
 python-multipart
 pypdf
 langchain-text-splitters
-fastembed
+langchain-openai
 qdrant-client
 openai
 python-dotenv

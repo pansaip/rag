@@ -70,7 +70,7 @@ class ObservabilityTests(unittest.TestCase):
 
     def test_enabled_writes_expected_fields_without_sensitive_content(self):
         with patch.dict("os.environ", {observability.ENABLE_ENV: "1"}, clear=True):
-            with observability.chat_request("qwen/qwen3.8-max"):
+            with observability.chat_request("ptm-qwen-3.8-27b-vv"):
                 observability.record_retrieval("vector_plus_graph", 1, 2.5)
                 observability.record_llm(3.5, SimpleNamespace(usage=SimpleNamespace(input_tokens=11, output_tokens=7, total_tokens=18)))
                 observability.mark_success(1)
@@ -155,7 +155,7 @@ class ObservabilityTests(unittest.TestCase):
             usage=SimpleNamespace(input_tokens=20, output_tokens=5, total_tokens=25),
         )
         with patch.dict("os.environ", {
-            observability.ENABLE_ENV: "1", "QWEN_API_KEY": "secret-key", "QWEN_MODEL": "qwen3.8-max",
+            observability.ENABLE_ENV: "1", "QWEN_API_KEY": "secret-key", "QWEN_MODEL": "ptm-qwen-3.8-27b-vv",
         }, clear=True), patch.object(server, "retrieve_hybrid", return_value=[CHUNK]), \
                 patch.object(server, "_qwen_client", return_value=FakeClient(response)):
             result = server.chat(ChatRequest(question="private user question"))
@@ -173,7 +173,7 @@ class ObservabilityTests(unittest.TestCase):
 
     def test_chat_empty_retrieval_records_fallback(self):
         with patch.dict("os.environ", {
-            observability.ENABLE_ENV: "1", "QWEN_API_KEY": "secret-key", "QWEN_MODEL": "qwen3.8-max",
+            observability.ENABLE_ENV: "1", "QWEN_API_KEY": "secret-key", "QWEN_MODEL": "ptm-qwen-3.8-27b-vv",
         }, clear=True), patch.object(server, "retrieve_hybrid", return_value=[]):
             result = server.chat(ChatRequest(question="อะไรที่ไม่ได้"))
         self.assertEqual(result.citations, [])
@@ -184,7 +184,7 @@ class ObservabilityTests(unittest.TestCase):
 
     def test_chat_provider_error_records_model_error_without_details(self):
         with patch.dict("os.environ", {
-            observability.ENABLE_ENV: "1", "QWEN_API_KEY": "secret-key", "QWEN_MODEL": "qwen3.8-max",
+            observability.ENABLE_ENV: "1", "QWEN_API_KEY": "secret-key", "QWEN_MODEL": "ptm-qwen-3.8-27b-vv",
         }, clear=True), patch.object(server, "retrieve_hybrid", return_value=[CHUNK]), \
                 patch.object(server, "_qwen_client", return_value=FakeClient(error=RuntimeError("private provider response"))):
             with self.assertRaises(server.HTTPException) as raised:

@@ -8,8 +8,7 @@ from typing import Any
 from uuid import uuid4
 
 from dotenv import load_dotenv
-from fastembed import TextEmbedding
-from openai import OpenAI
+from langchain_openai import OpenAIEmbeddings
 from qdrant_client import QdrantClient, models
 
 for _env_candidate in [
@@ -27,80 +26,41 @@ except (ImportError, ValueError):
 
 MODEL_NAME = os.getenv(
     "EMBEDDING_MODEL",
-    "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+    "vllm-BAAI/bge-m3",
 ).strip()
 EMBEDDING_BASE_URL = os.getenv("EMBEDDING_BASE_URL", "").strip()
 EMBEDDING_API_KEY = os.getenv("EMBEDDING_API_KEY", "").strip()
-
-
-def _resolve_vector_size() -> int:
-    env_dim = os.getenv("EMBEDDING_DIMENSIONS", "").strip()
-    if env_dim:
-        try:
-            return int(env_dim)
-        except ValueError:
-            pass
-    if "bge-m3" in MODEL_NAME.lower():
-        return 1024
-    if not EMBEDDING_BASE_URL:
-        return 384
-    try:
-        client = OpenAI(
-            api_key=EMBEDDING_API_KEY or "local",
-            base_url=EMBEDDING_BASE_URL,
-            timeout=10.0,
-            max_retries=1,
-        )
-        sample = client.embeddings.create(model=MODEL_NAME, input=["probe"])
-        if sample.data and sample.data[0].embedding:
-            return len(sample.data[0].embedding)
-    except Exception:
-        pass
-    return 384
-
-
-VECTOR_SIZE = _resolve_vector_size()
+VECTOR_SIZE = int(os.getenv("EMBEDDING_DIMENSIONS", "1024"))
 _COLLECTION_CONFIG = f"{EMBEDDING_BASE_URL}|{MODEL_NAME}|{VECTOR_SIZE}"
 _COLLECTION_SUFFIX = hashlib.sha256(_COLLECTION_CONFIG.encode("utf-8")).hexdigest()[:12]
-_DEFAULT_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
-_USE_DEFAULT_COLLECTION = not EMBEDDING_BASE_URL and MODEL_NAME == _DEFAULT_MODEL and VECTOR_SIZE == 384
-COLLECTION_NAME = "hybrid_documents" if _USE_DEFAULT_COLLECTION else f"hybrid_documents_{_COLLECTION_SUFFIX}"
+COLLECTION_NAME = f"hybrid_documents_{_COLLECTION_SUFFIX}"
 DATA_PATH = Path(__file__).resolve().parents[1] / "data" / "qdrant"
 
 
 @lru_cache(maxsize=1)
-def get_embedding_model() -> TextEmbedding:
-    """Load the supported model once, on the first embedding request."""
-    if EMBEDDING_BASE_URL:
-        raise RuntimeError("A remote embedding endpoint is configured; FastEmbed is not used")
-    supported = TextEmbedding.list_supported_models()
-    model_info = next((item for item in supported if item["model"] == MODEL_NAME), None)
-    if model_info is None or model_info["dim"] != VECTOR_SIZE:
-        raise RuntimeError("Configured FastEmbed model is unavailable or has unexpected dimensions")
-    return TextEmbedding(model_name=MODEL_NAME)
-
-
-@lru_cache(maxsize=1)
-def _get_embedding_client() -> OpenAI:
-    """Create an OpenAI-compatible client for a remote embeddings service."""
+def _remote_embeddings() -> OpenAIEmbeddings:
+    """Create a LangChain embedding model for a remote embeddings service."""
     if not EMBEDDING_BASE_URL:
         raise RuntimeError("No remote embedding endpoint is configured")
-    return OpenAI(
-        api_key=EMBEDDING_API_KEY or "local",
-        base_url=EMBEDDING_BASE_URL,
+    return OpenAIEmbeddings(
+        openai_api_key=EMBEDDING_API_KEY or "local",
+        openai_api_base=EMBEDDING_BASE_URL,
+        model=MODEL_NAME,
+        # Preserve the raw endpoint's behavior: one vector per input text.
+        # The default True would tiktoken-count and split long texts into
+        # multiple embeddings, breaking the one-vector-per-chunk invariant.
+        check_embedding_ctx_length=False,
     )
 
 
 def _embed_texts(texts: list[str]) -> list[list[float]]:
-    """Embed text locally with FastEmbed or remotely through an embeddings endpoint."""
-    if EMBEDDING_BASE_URL:
-        result = _get_embedding_client().embeddings.create(
-            model=MODEL_NAME,
-            input=texts,
+    """Embed text remotely through the configured embeddings endpoint."""
+    if not EMBEDDING_BASE_URL:
+        raise RuntimeError(
+            "No remote embedding endpoint is configured; set EMBEDDING_BASE_URL "
+            "(and EMBEDDING_API_KEY) to enable document uploads and search"
         )
-        vectors = [item.embedding for item in sorted(result.data, key=lambda item: item.index)]
-    else:
-        vectors = [vector.tolist() for vector in get_embedding_model().embed(texts)]
+    vectors = _remote_embeddings().embed_documents(list(texts))
     if any(len(vector) != VECTOR_SIZE for vector in vectors):
         raise RuntimeError(
             f"Embedding output dimensions do not match EMBEDDING_DIMENSIONS={VECTOR_SIZE}"

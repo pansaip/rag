@@ -75,7 +75,7 @@ class HybridApiE2ETest(unittest.TestCase):
             environment = {
                 "HYBRID_DATA_DIR": str(data_dir),
                 "QWEN_API_KEY": "test-key",
-                "QWEN_MODEL": "qwen3.8-max",
+                "QWEN_MODEL": "ptm-qwen-3.8-27b-vv",
                 "QWEN_REASONING_EFFORT": "medium",
                 "QWEN_TEMPERATURE": "0.7",
             }
@@ -94,7 +94,7 @@ class HybridApiE2ETest(unittest.TestCase):
             ):
                 health = client.get("/health")
                 self.assertEqual(health.status_code, 200)
-                self.assertEqual(health.json()["model"], "qwen3.8-max")
+                self.assertEqual(health.json()["model"], "ptm-qwen-3.8-27b-vv")
 
                 upload = client.post(
                     "/documents",
@@ -122,7 +122,7 @@ class HybridApiE2ETest(unittest.TestCase):
                 self.assertEqual(answer.status_code, 200, answer.text)
                 self.assertEqual(answer.json()["answer"], "เอกสารระบุข้อมูลนี้ [S1]")
                 self.assertEqual(answer.json()["citations"][0]["document_id"], document_id)
-                self.assertEqual(fake_qwen.responses.request["model"], "qwen3.8-max")
+                self.assertEqual(fake_qwen.responses.request["model"], "ptm-qwen-3.8-27b-vv")
                 self.assertEqual(fake_qwen.responses.request["reasoning"], {"effort": "medium"})
                 self.assertEqual(fake_qwen.responses.request["temperature"], 0.7)
                 self.assertIn("ภาษาไทย", fake_qwen.responses.request["instructions"])

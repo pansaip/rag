@@ -39,7 +39,7 @@ class ServerApiTest(unittest.TestCase):
             {
                 "HYBRID_DATA_DIR": str(self.data_dir),
                 "QWEN_API_KEY": "test-key",
-                "QWEN_MODEL": "qwen3.8-max",
+                "QWEN_MODEL": "ptm-qwen-3.8-27b-vv",
             },
         )
         self.env_patch.start()
@@ -60,7 +60,14 @@ class ServerApiTest(unittest.TestCase):
     def test_health_endpoint(self) -> None:
         response = self.client.get("/health")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"status": "ok", "model": "qwen3.8-max"})
+        self.assertEqual(response.json(), {"status": "ok", "model": "ptm-qwen-3.8-27b-vv"})
+
+    def test_health_endpoint_reports_no_model_when_unconfigured(self) -> None:
+        env = {k: v for k, v in os.environ.items() if k not in ("QWEN_MODEL", "LLM_MODEL")}
+        with patch.dict(os.environ, env, clear=True):
+            response = self.client.get("/health")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"status": "ok", "model": None})
 
     def test_upload_document_validation(self) -> None:
         # Non-pdf extension

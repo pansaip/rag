@@ -79,7 +79,57 @@ ten most recently active sessions; the full count is always reported.
 **Interpretation limits:** citation presence is not citation validity or
 faithfulness, and a successful request does not establish answer correctness.
 
-## 3. Offline RAG evaluation
+## 3. Article + graph evaluation (the "Built wiki" surface)
+
+The chat and retrieval LLMOps above measure *finding and answering questions*.
+A separate set measures the **synthesized "Built wiki"** — the set of articles
+shown to the user and the "see also" graph linking them. This surface previously
+had no measurement, so regressions in concept selection and linking (e.g. a
+language bug collapsing a document to a single article, or table/figure chunks
+turning an article into a wall of numbers) shipped silently.
+
+**Offline evaluator** (`evaluation/article_evaluator.py`) — dependency-free, no
+LLM / Qdrant / network. Scores article shape and graph structure:
+
+- *article health*: empty-body rate, number-heavy-body rate (digit ratio),
+  citation-marker validity, cited-article rate, near-duplicate-concept rate;
+- *graph health*: edge density, orphan rate, link/backlink consistency,
+  connectivity, and degree spread.
+
+Run it over an article file (a raw list, or a `GET /documents/{id}/wiki` body):
+
+```powershell
+.\wiki\.venv\Scripts\python.exe -m wiki.evaluation.article_evaluator `
+  --articles my_document_wiki.json `
+  --json-out wiki\data\eval\articles.json `
+  --markdown-out wiki\data\eval\articles.md
+```
+
+**Committed baseline** (`evaluation/real_article_baseline/`) — a reproducible,
+fully **offline** baseline over the Thai fixture. Unlike the retrieval baseline,
+it needs only the fixture (no embeddings endpoint): it runs the *deterministic*
+synthesis path (`llm_enabled=False`), so the same fixture reproduces the same
+articles on any machine. Regenerate after a change to `article_synthesis.py` or
+the fixture:
+
+```powershell
+.\wiki\.venv\Scripts\python.exe -m wiki.evaluation.run_article_baseline
+```
+
+**Guard tests** (`tests/test_article_baseline.py`) pin the baseline: a fresh
+clone's synthesis must reproduce the committed articles and pass the quality
+gates (no empty / number-heavy bodies, valid citations, a connected graph, no
+orphans, no near-duplicate concepts). This is the test that would have caught
+the Thai concept-detection regression (which collapsed the fixture to a single
+article and an empty graph).
+
+**Synthesis trace (on by default)** — each time a
+document's articles are synthesized (and cached) a metadata-only record is
+appended to `wiki/data/observability/synthesis_traces.jsonl`. It stores
+aggregates only — article/concept/edge counts and the evaluator's rates — never
+titles, terms, or body text, and the document ID is stored as a presence tag.
+
+## 4. Offline RAG evaluation
 
 The evaluator scores a labeled dataset against a recorded retrieval trace,
 offline and dependency-free (no LLM call, no Qdrant client). It reports
@@ -138,7 +188,7 @@ the retrieval path:
   --output-dir wiki\data\eval\baseline
 ```
 
-## 4. Running the LLMOps tests
+## 5. Running the LLMOps tests
 
 The tracing, summarizer, and evaluator each have unit tests (no network):
 

@@ -1,0 +1,90 @@
+{
+  "report_version": 1,
+  "sample_counts": {
+    "articles": 4,
+    "concepts": 3,
+    "edges": 6,
+    "links_observed": 12,
+    "citation_markers": 18
+  },
+  "metrics": {
+    "article_count": {
+      "value": 4,
+      "unit": "articles in the set"
+    },
+    "overview_present": {
+      "value": true,
+      "unit": "document-level article"
+    },
+    "empty_body_rate": {
+      "value": 0.0,
+      "numerator": 0,
+      "denominator": 4,
+      "unit": "articles with < 40 letters"
+    },
+    "digit_heavy_body_rate": {
+      "value": 0.0,
+      "numerator": 0,
+      "denominator": 4,
+      "unit": "articles whose body digit ratio >= 0.12"
+    },
+    "mean_digit_ratio": {
+      "value": 0.02064385184498721,
+      "max": 0.025735294117647058,
+      "unit": "digits / (digits + letters) over body"
+    },
+    "citation_marker_validity": {
+      "value": 1.0,
+      "numerator": 18,
+      "denominator": 18,
+      "unit": "[S#] markers pointing at a real source"
+    },
+    "cited_article_rate": {
+      "value": 1.0,
+      "numerator": 4,
+      "denominator": 4,
+      "unit": "articles with >= 1 valid citation marker"
+    },
+    "duplicate_concept_rate": {
+      "value": 0.0,
+      "numerator": 0,
+      "denominator": 3,
+      "unit": "concept articles near-identical to an earlier one"
+    },
+    "graph_edge_density": {
+      "value": 1.0,
+      "unit": "unique edges / 6 possible"
+    },
+    "graph_orphan_rate": {
+      "value": 0.0,
+      "numerator": 0,
+      "denominator": 4,
+      "unit": "articles with degree 0"
+    },
+    "graph_link_consistency": {
+      "value": 1.0,
+      "numerator": 12,
+      "denominator": 12,
+      "unit": "links mirrored by a reciprocal backlink"
+    },
+    "graph_connected": {
+      "value": true,
+      "unit": "undirected single component"
+    },
+    "graph_max_degree": {
+      "value": 6,
+      "unit": "highest node degree"
+    },
+    "graph_min_degree": {
+      "value": 6,
+      "unit": "lowest node degree"
+    }
+  },
+  "limitations": [
+    "Scores article shape and sanity (empties, number-dominance, citation validity, near-duplicate bodies) and graph structure; it does not judge factual correctness, completeness, or faithfulness of an article.",
+    "digit_heavy_body_rate uses a fixed digit-ratio threshold; a legitimate numeric paper may exceed it and should be reviewed, not auto-failed.",
+    "duplicate_concept_rate flags near-identical leading windows only; genuinely short concepts may collide without being wrong.",
+    "graph metrics are computed on the undirected, de-duplicated edge set; edge density for a small single-document set is expected to be high.",
+    "No LLM, Qdrant, or network is used; the input articles are supplied as-is."
+  ]
+}

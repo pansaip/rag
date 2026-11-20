@@ -8,15 +8,17 @@ import os
 import re
 import threading
 import time
+from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 from uuid import uuid4
 
 ENABLE_ENV = "WIKI_ENABLE_OBSERVABILITY"
 _DATA_DIR = Path(os.getenv("WIKI_DATA_DIR", str(Path(__file__).resolve().parent / "data")))
 TRACE_PATH = _DATA_DIR / "observability" / "chat_traces.jsonl"
+SYNTH_TRACE_PATH = _DATA_DIR / "observability" / "synthesis_traces.jsonl"
 _WRITE_LOCK = threading.Lock()
 _SAFE_MODEL = re.compile(r"^[A-Za-z0-9._:/-]{1,128}$")
 # Session IDs are client-minted (frontend) and echoed back verbatim; the
@@ -68,7 +70,7 @@ class ChatTrace:
         # Tracing is on by default (metadata-only); set <APP>_ENABLE_OBSERVABILITY=0 to opt out.
         self.enabled = os.getenv(ENABLE_ENV, "1") != "0"
         self.started = time.perf_counter_ns()
-        self.timestamp = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        self.timestamp = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
         self.request_id = str(uuid4())
         self.session_id = _safe_session(session_id)
         self.model = _safe_model(model)
@@ -197,3 +199,110 @@ def mark_success(citations_returned: int) -> None:
     trace = _active()
     if trace:
         trace.mark_success(citations_returned)
+
+
+class SynthesisTrace:
+    """Metadata for one article-synthesis pass; never stores article content.
+
+    Mirrors :class:`ChatTrace` for the "Built wiki" surface: when a document's
+    articles are synthesized (and cached) we record *aggregates only* — counts
+    and derived rates, not any title, term, or body text — so article and graph
+    quality is observable in production without leaking document content. The
+    rates are computed from the article set by the offline evaluator
+    (:mod:`wiki.evaluation.article_evaluator`) and stored as fractions.
+    """
+
+    def __init__(self, document_id: str | None) -> None:
+        # Tracing is on by default (metadata-only); set <APP>_ENABLE_OBSERVABILITY=0 to opt out.
+        self.enabled = os.getenv(ENABLE_ENV, "1") != "0"
+        self.started = time.perf_counter_ns()
+        self.timestamp = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        self.request_id = str(uuid4())
+        # Document identity: stored as a length tag only, never the UUID itself,
+        # so the trace stays content-free and privacy-safe.
+        self.document_id = "present" if (document_id or "").strip() else "absent"
+
+    def record_result(self, articles: list[Any], *, llm_enabled: bool) -> None:
+        try:
+            from .evaluation.article_evaluator import evaluate_articles
+        except (ImportError, ValueError):
+            from evaluation.article_evaluator import evaluate_articles  # type: ignore
+
+        self.llm_enabled = bool(llm_enabled)
+        report = evaluate_articles(articles)
+        metrics = report.get("metrics", {})
+        sample = report.get("sample_counts", {})
+
+        def _value(name: str) -> Any:
+            return metrics.get(name, {}).get("value")
+
+        self.article_count = int(sample.get("articles", 0))
+        self.concept_count = int(sample.get("concepts", 0))
+        self.edge_count = int(sample.get("edges", 0))
+        self.empty_body_rate = _value("empty_body_rate")
+        self.digit_heavy_body_rate = _value("digit_heavy_body_rate")
+        self.mean_digit_ratio = _value("mean_digit_ratio")
+        self.citation_marker_validity = _value("citation_marker_validity")
+        self.duplicate_concept_rate = _value("duplicate_concept_rate")
+        self.graph_orphan_rate = _value("graph_orphan_rate")
+        self.graph_connected = _value("graph_connected")
+        self.graph_link_consistency = _value("graph_link_consistency")
+
+    def _record(self) -> dict[str, Any]:
+        def _ms(value: float | None) -> float | None:
+            return None if value is None else round(max(0.0, value), 3)
+
+        return {
+            "timestamp_utc": self.timestamp,
+            "request_id": self.request_id,
+            "duration_ms": _ms((time.perf_counter_ns() - self.started) / 1_000_000),
+            "document_id": self.document_id,
+            "llm_enabled": getattr(self, "llm_enabled", False),
+            "article_count": getattr(self, "article_count", None),
+            "concept_count": getattr(self, "concept_count", None),
+            "edge_count": getattr(self, "edge_count", None),
+            "empty_body_rate": getattr(self, "empty_body_rate", None),
+            "digit_heavy_body_rate": getattr(self, "digit_heavy_body_rate", None),
+            "mean_digit_ratio": getattr(self, "mean_digit_ratio", None),
+            "citation_marker_validity": getattr(self, "citation_marker_validity", None),
+            "duplicate_concept_rate": getattr(self, "duplicate_concept_rate", None),
+            "graph_orphan_rate": getattr(self, "graph_orphan_rate", None),
+            "graph_connected": getattr(self, "graph_connected", None),
+            "graph_link_consistency": getattr(self, "graph_link_consistency", None),
+        }
+
+    def write(self) -> None:
+        if not self.enabled:
+            return
+        try:
+            line = json.dumps(self._record(), ensure_ascii=True, separators=(",", ":")) + "\n"
+            with _WRITE_LOCK:
+                SYNTH_TRACE_PATH.parent.mkdir(parents=True, exist_ok=True)
+                with SYNTH_TRACE_PATH.open("a", encoding="utf-8", newline="\n") as trace_file:
+                    trace_file.write(line)
+                    trace_file.flush()
+        except Exception:
+            return
+
+
+@contextmanager
+def synthesis_request(document_id: str | None = None) -> Iterator[SynthesisTrace | None]:
+    """Collect and persist one article-synthesis trace when the flag is enabled.
+
+    Usage::
+
+        with synthesis_request(document_id) as trace:
+            articles = synthesize_articles(pages, llm_enabled=enabled)
+            if trace is not None:
+                trace.record_result(articles, llm_enabled=enabled)
+    """
+    trace = SynthesisTrace(document_id)
+    if not trace.enabled:
+        yield None
+        return
+    try:
+        yield trace
+    except BaseException:
+        raise
+    finally:
+        trace.write()

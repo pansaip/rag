@@ -140,10 +140,29 @@ export interface WikiPage {
   links: number[];
 }
 
+export interface ArticleSource {
+  page_number: number;
+  chunk_index: number;
+  excerpt: string;
+}
+
+export interface WikiArticle {
+  article_id: string;
+  term: string;
+  title: string;
+  summary: string;
+  markdown: string;
+  overview: boolean;
+  sources: ArticleSource[];
+  links: string[];
+  backlinks: string[];
+}
+
 export interface DocumentWiki {
   document_id: string;
   page_count: number;
   pages: WikiPage[];
+  articles: WikiArticle[];
 }
 
 export async function fetchDocumentWiki(documentId: string): Promise<DocumentWiki> {

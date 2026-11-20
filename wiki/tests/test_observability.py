@@ -9,7 +9,6 @@ from unittest.mock import patch
 from wiki import observability, qa, server
 from wiki.qa import RAGServiceError
 
-
 DOCUMENT_ID = "f34a8f72-8d92-4c24-b654-ea9a1ab3dd03"
 CHUNK = {
     "document_id": DOCUMENT_ID,
@@ -55,24 +54,21 @@ class ObservabilityTests(unittest.TestCase):
         return [json.loads(line) for line in self.trace_file.read_text(encoding="utf-8").splitlines()]
 
     def test_default_on_writes_trace_file(self):
-        with patch.dict("os.environ", {}, clear=True):
-            with observability.chat_request("test-model"):
-                observability.mark_success(1)
+        with patch.dict("os.environ", {}, clear=True), observability.chat_request("test-model"):
+            observability.mark_success(1)
         self.assertTrue(self.trace_file.exists())
         self.assertEqual(len(self.read_records()), 1)
 
     def test_opt_out_disables_trace_file(self):
-        with patch.dict("os.environ", {observability.ENABLE_ENV: "0"}, clear=True):
-            with observability.chat_request("test-model"):
-                observability.mark_success(1)
+        with patch.dict("os.environ", {observability.ENABLE_ENV: "0"}, clear=True), observability.chat_request("test-model"):
+            observability.mark_success(1)
         self.assertFalse(self.trace_file.exists())
 
     def test_enabled_writes_expected_fields_without_sensitive_content(self):
-        with patch.dict("os.environ", {observability.ENABLE_ENV: "1"}, clear=True):
-            with observability.chat_request("qwen/ptm-qwen-3.8"):
-                observability.record_retrieval("wiki", 1, 2.5)
-                observability.record_llm(3.5, SimpleNamespace(usage=SimpleNamespace(input_tokens=11, output_tokens=7, total_tokens=18)))
-                observability.mark_success(1)
+        with patch.dict("os.environ", {observability.ENABLE_ENV: "1"}, clear=True), observability.chat_request("qwen/ptm-qwen-3.8"):
+            observability.record_retrieval("wiki", 1, 2.5)
+            observability.record_llm(3.5, SimpleNamespace(usage=SimpleNamespace(input_tokens=11, output_tokens=7, total_tokens=18)))
+            observability.mark_success(1)
         record = self.read_records()[0]
         self.assertEqual(record["retrieval_path"], "wiki")
         self.assertEqual(record["retrieved_chunk_count"], 1)
@@ -97,28 +93,25 @@ class ObservabilityTests(unittest.TestCase):
             (valid, valid),
         ]
         for raw, expected in cases:
-            with self.subTest(raw=raw):
-                with patch.dict("os.environ", {observability.ENABLE_ENV: "1"}, clear=True):
-                    with observability.chat_request("model", session_id=raw):
-                        observability.mark_success(0)
-                self.assertEqual(self.read_records()[-1]["session_id"], expected)
+            with self.subTest(raw=raw), patch.dict("os.environ", {observability.ENABLE_ENV: "1"}, clear=True), \
+                    observability.chat_request("model", session_id=raw):
+                observability.mark_success(0)
+            self.assertEqual(self.read_records()[-1]["session_id"], expected)
 
     def test_missing_usage_is_null_and_fallback_reason_is_recorded(self):
-        with patch.dict("os.environ", {observability.ENABLE_ENV: "1"}, clear=True):
-            with observability.chat_request("model"):
-                observability.record_llm(1.2, SimpleNamespace(output_text="ok"))
-                observability.mark_fallback("empty_retrieval")
+        with patch.dict("os.environ", {observability.ENABLE_ENV: "1"}, clear=True), observability.chat_request("model"):
+            observability.record_llm(1.2, SimpleNamespace(output_text="ok"))
+            observability.mark_fallback("empty_retrieval")
         record = self.read_records()[0]
         self.assertEqual(record["outcome"], "fallback")
         self.assertEqual(record["fallback_reason"], "empty_retrieval")
         self.assertIsNone(record["prompt_tokens"])
 
     def test_errors_are_recorded_without_exception_details(self):
-        with patch.dict("os.environ", {observability.ENABLE_ENV: "1"}, clear=True):
-            with self.assertRaisesRegex(RuntimeError, "private"):
-                with observability.chat_request("model"):
-                    observability.mark_error("model_error")
-                    raise RuntimeError("private exception and secret-token")
+        with patch.dict("os.environ", {observability.ENABLE_ENV: "1"}, clear=True), self.assertRaisesRegex(RuntimeError, "private"), \
+                observability.chat_request("model"):
+            observability.mark_error("model_error")
+            raise RuntimeError("private exception and secret-token")
         raw = self.trace_file.read_text(encoding="utf-8")
         self.assertNotIn("private", raw)
         self.assertNotIn("secret-token", raw)
@@ -147,9 +140,9 @@ class ObservabilityTests(unittest.TestCase):
         with patch.dict("os.environ", {
             observability.ENABLE_ENV: "1", "LLM_API_KEY": "secret-key", "LLM_MODEL": "ptm-qwen-3.8",
         }, clear=True), patch.object(qa, "retrieve_wiki", return_value=[CHUNK]), \
-                patch.object(qa, "_get_openai_client", return_value=FakeClient(response)):
-            with observability.chat_request("ptm-qwen-3.8"):
-                result = qa.answer_question("private user question", DOCUMENT_ID)
+                patch.object(qa, "_get_openai_client", return_value=FakeClient(response)), \
+                observability.chat_request("ptm-qwen-3.8"):
+            result = qa.answer_question("private user question", DOCUMENT_ID)
         self.assertEqual(result["answer"], "คำตอบที่ถูกต้อง [S1].")
         self.assertEqual(len(result["citations"]), 1)
         raw = self.trace_file.read_text(encoding="utf-8")
@@ -170,9 +163,8 @@ class ObservabilityTests(unittest.TestCase):
 
     def test_chat_empty_retrieval_records_fallback(self):
         with patch.dict("os.environ", {observability.ENABLE_ENV: "1"}, clear=True), \
-                patch.object(qa, "retrieve_wiki", return_value=[]):
-            with observability.chat_request("ptm-qwen-3.8"):
-                fallback = qa.answer_question("อะไรที่ไม่ได้", DOCUMENT_ID)
+                patch.object(qa, "retrieve_wiki", return_value=[]), observability.chat_request("ptm-qwen-3.8"):
+            fallback = qa.answer_question("อะไรที่ไม่ได้", DOCUMENT_ID)
         self.assertEqual(fallback["citations"], [])
         self.assertEqual(self.read_records()[0]["outcome"], "fallback")
         self.assertEqual(self.read_records()[0]["fallback_reason"], "empty_retrieval")
@@ -181,10 +173,9 @@ class ObservabilityTests(unittest.TestCase):
         with patch.dict("os.environ", {
             observability.ENABLE_ENV: "1", "LLM_API_KEY": "secret-key", "LLM_MODEL": "ptm-qwen-3.8",
         }, clear=True), patch.object(qa, "retrieve_wiki", return_value=[CHUNK]), \
-                patch.object(qa, "_get_openai_client", return_value=FakeClient(error=RuntimeError("private provider response"))):
-            with observability.chat_request("ptm-qwen-3.8"):
-                with self.assertRaises(RAGServiceError):
-                    qa.answer_question("private question", DOCUMENT_ID)
+                patch.object(qa, "_get_openai_client", return_value=FakeClient(error=RuntimeError("private provider response"))), \
+                observability.chat_request("ptm-qwen-3.8"), self.assertRaises(RAGServiceError):
+            qa.answer_question("private question", DOCUMENT_ID)
         raw = self.trace_file.read_text(encoding="utf-8")
         self.assertNotIn("private provider response", raw)
         self.assertNotIn("secret-key", raw)

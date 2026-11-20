@@ -8,7 +8,6 @@ from unittest.mock import MagicMock
 from wiki.pipeline import index_wiki_chunks, retrieve_wiki
 from wiki.store import WikiStore
 
-
 DOC = "cccccccc-cccc-cccc-cccc-cccccccccccc"
 
 

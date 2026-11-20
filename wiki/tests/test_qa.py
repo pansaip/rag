@@ -7,9 +7,8 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from wiki import qa
-from wiki.store import WikiStore
 from wiki.pipeline import index_wiki_chunks
-
+from wiki.store import WikiStore
 
 DOC = "dddddddd-dddd-dddd-dddd-ddddddddddddd"
 
@@ -24,15 +23,21 @@ def make_chunks():
 
 
 class FakeClient:
-    def __init__(self, output_text="The recall is 0.82. [S1]", error=None):
+    def __init__(self, output_text="The recall is 0.82. [S1]", error=None, status="completed", incomplete_details=None):
         self.output_text = output_text
         self.error = error
+        self.status = status
+        self.incomplete_details = incomplete_details
         self.responses = self
 
     def create(self, **_kwargs):
         if self.error:
             raise self.error
-        return SimpleNamespace(output_text=self.output_text)
+        return SimpleNamespace(
+            output_text=self.output_text,
+            status=self.status,
+            incomplete_details=self.incomplete_details,
+        )
 
 
 class QATest(unittest.TestCase):
@@ -73,6 +78,17 @@ class QATest(unittest.TestCase):
         with self.assertRaises(qa.RAGServiceError):
             self._run(FakeClient(""))
 
+    def test_output_truncated_by_reasoning_reports_budget(self) -> None:
+        truncated = SimpleNamespace(reason="max_output_tokens")
+        with self.assertRaises(qa.RAGServiceError) as context:
+            self._run(FakeClient("", status="incomplete", incomplete_details=truncated))
+        self.assertIn("LLM_MAX_OUTPUT_TOKENS", context.exception.public_message)
+
+    def test_incomplete_status_with_empty_answer_reports_budget(self) -> None:
+        with self.assertRaises(qa.RAGServiceError) as context:
+            self._run(FakeClient("", status="incomplete"))
+        self.assertIn("LLM_MAX_OUTPUT_TOKENS", context.exception.public_message)
+
     def test_empty_retrieval_returns_insufficient_message(self) -> None:
         with patch.dict("os.environ", {"LLM_API_KEY": "secret", "LLM_MODEL": "mock-model"}), \
                 patch.object(qa, "_get_openai_client", return_value=FakeClient()):
@@ -83,10 +99,10 @@ class QATest(unittest.TestCase):
 
     def test_missing_api_key_raises_config_error(self) -> None:
         with patch.dict("os.environ", {}, clear=True), \
-                patch.object(qa, "_get_openai_client", return_value=FakeClient()):
-            with self.assertRaises(qa.RAGServiceError) as raised:
-                qa.answer_question("What is the recall?", DOC,
-                                   wiki_store=self.store, vector_search=lambda *a, **k: [])
+                patch.object(qa, "_get_openai_client", return_value=FakeClient()), \
+                self.assertRaises(qa.RAGServiceError) as raised:
+            qa.answer_question("What is the recall?", DOC,
+                               wiki_store=self.store, vector_search=lambda *a, **k: [])
         self.assertEqual(raised.exception.status_code, 503)
 
     def test_provider_connection_error_maps_to_503(self) -> None:

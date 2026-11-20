@@ -3,7 +3,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from wiki.evaluation.evaluator import evaluate, load_dataset, load_trace, render_markdown
+from wiki.evaluation.evaluator import (
+    evaluate,
+    load_dataset,
+    load_trace,
+    render_markdown,
+)
 
 
 def make_case(case_id, *, answerable=True, support=None, document_id="doc-a"):

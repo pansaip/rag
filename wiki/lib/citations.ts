@@ -1,4 +1,4 @@
-import type { AnswerCitation } from "./api";
+import type { AnswerCitation, ArticleSource } from "@/lib/api";
 
 export interface CitationNavigationTarget {
   requestId: string;
@@ -74,4 +74,20 @@ export function citationNavigationTarget(citation: AnswerCitation, requestId: st
     pageNumber: citation.page_number,
     excerpt: citation.excerpt,
   };
+}
+
+// Map an article's ordered sources to [S1..] citations so the shared
+// AnswerPresentation can render and resolve its inline source markers.
+export function articleCitations(
+  sources: ArticleSource[],
+  documentId: string,
+  filename: string,
+): AnswerCitation[] {
+  return sources.map((source, index) => ({
+    source_id: `S${index + 1}`,
+    document_id: documentId,
+    filename,
+    page_number: source.page_number,
+    excerpt: source.excerpt,
+  }));
 }

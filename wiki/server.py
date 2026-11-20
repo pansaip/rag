@@ -1,5 +1,6 @@
 """FastAPI application for the independent LLM Wiki workspace."""
 
+import contextlib
 import hashlib
 import os
 import sys
@@ -26,8 +27,9 @@ for _env_candidate in [
         load_dotenv(_env_candidate, override=False)
 
 try:
+    from .article_synthesis import synthesize_articles
     from .ingestion import PdfIngestionError, extract_and_chunk_pdf
-    from .observability import chat_request
+    from .observability import chat_request, synthesis_request
     from .pipeline import index_wiki_chunks, retrieve_wiki
     from .qa import RAGServiceError, answer_question
     from .schemas import (
@@ -40,11 +42,12 @@ try:
         SearchRequest,
         SearchResponse,
     )
-    from .vector import store as vector_store
     from .store import WikiStore
+    from .vector import store as vector_store
 except (ImportError, ValueError):
+    from article_synthesis import synthesize_articles
     from ingestion import PdfIngestionError, extract_and_chunk_pdf
-    from observability import chat_request
+    from observability import chat_request, synthesis_request
     from pipeline import index_wiki_chunks, retrieve_wiki
     from qa import RAGServiceError, answer_question
     from schemas import (
@@ -57,8 +60,8 @@ except (ImportError, ValueError):
         SearchRequest,
         SearchResponse,
     )
-    from vector import store as vector_store
     from store import WikiStore
+    from vector import store as vector_store
 
 DATA_DIR = Path(os.getenv("WIKI_DATA_DIR", str(ROOT / "data"))).resolve()
 PDF_DIR = DATA_DIR / "pdfs"
@@ -124,14 +127,10 @@ def _save_pdf(document_id: str, pdf_bytes: bytes) -> None:
             os.fsync(temporary.fileno())
         os.replace(temporary_name, destination)
     finally:
-        try:
+        with contextlib.suppress(FileNotFoundError):
             os.unlink(temporary_name)
-        except FileNotFoundError:
-            pass
-    try:
+    with contextlib.suppress(OSError):
         _sha256_path(document_id).write_text(_calculate_sha256(pdf_bytes), encoding="utf-8")
-    except OSError:
-        pass
 
 
 def _find_document_by_sha256(digest: str) -> dict[str, Any] | None:
@@ -151,14 +150,10 @@ def _find_document_by_sha256(digest: str) -> dict[str, Any] | None:
 
 
 def _cleanup(document_id: str) -> None:
-    try:
+    with contextlib.suppress(Exception):
         vector_store.delete_indexed_document(document_id)
-    except Exception:
-        pass
-    try:
+    with contextlib.suppress(Exception):
         WikiStore().delete_document(document_id)
-    except Exception:
-        pass
     _pdf_path(document_id).unlink(missing_ok=True)
     _sha256_path(document_id).unlink(missing_ok=True)
 
@@ -221,13 +216,62 @@ async def upload_document(file: UploadFile = File(...)) -> DocumentUploadRespons
     )
 
 
+def _article_payload(article: dict[str, Any]) -> dict[str, Any]:
+    """Shape a stored article for the API response."""
+    return {
+        "article_id": str(article.get("article_id", "")),
+        "term": str(article.get("term", "")),
+        "title": str(article.get("title", "")),
+        "summary": str(article.get("summary", "")),
+        "markdown": str(article.get("markdown", "")),
+        "overview": bool(article.get("overview")),
+        "sources": [
+            {
+                "page_number": int(source.get("page_number", 0)),
+                "chunk_index": int(source.get("chunk_index", 0)),
+                "excerpt": str(source.get("excerpt", "")),
+            }
+            for source in article.get("sources", [])
+        ],
+        "links": [str(link) for link in article.get("links", [])],
+        "backlinks": [str(link) for link in article.get("backlinks", [])],
+    }
+
+
+def _wiki_articles(store: WikiStore, document_id: str) -> list[dict[str, Any]]:
+    """Return a document's wiki articles, synthesizing (and caching) on first open.
+
+    Synthesis is lazy so uploads stay fast and existing documents get articles on
+    demand. When an LLM is configured the articles are LLM-synthesized; otherwise
+    (or if a call fails) a deterministic fallback keeps the wiki populated.
+    """
+    existing = store.get_articles(document_id)
+    if existing:
+        return [_article_payload(article) for article in existing]
+    pages = store.get_wiki(document_id).get("pages", [])
+    if not pages:
+        return []
+    llm_enabled = bool(os.getenv("LLM_API_KEY", "").strip() and os.getenv("LLM_MODEL", "").strip())
+    with synthesis_request(document_id) as trace:
+        articles = synthesize_articles(pages, llm_enabled=llm_enabled)
+        # Production observability for the Built-wiki surface (on by default):
+        # metadata only (counts + derived rates), never article text.
+        if trace is not None:
+            trace.record_result(articles, llm_enabled=llm_enabled)
+    # Persistence failure is non-fatal: the synthesized articles are still returned.
+    with contextlib.suppress(Exception):
+        store.upsert_articles(document_id, articles)
+    return [_article_payload(article) for article in articles]
+
+
 @app.get("/documents/{document_id}/wiki")
 def get_document_wiki(document_id: str) -> dict[str, Any]:
-    """Return the document's built wiki: titled pages with interlinks."""
+    """Return the document's wiki: chunk pages plus the synthesized articles."""
     canonical_id = _document_uuid(document_id)
     if not (vector_store.indexed_document_exists(canonical_id) or _pdf_path(canonical_id).is_file()):
         raise HTTPException(status_code=404, detail="Document not found")
-    wiki = WikiStore().get_wiki(canonical_id)
+    store = WikiStore()
+    wiki = store.get_wiki(canonical_id)
     pages = [
         {
             "page_number": int(page.get("page_number", 0)),
@@ -244,6 +288,7 @@ def get_document_wiki(document_id: str) -> dict[str, Any]:
         "document_id": canonical_id,
         "page_count": len(pages),
         "pages": pages,
+        "articles": _wiki_articles(store, canonical_id),
     }
 
 

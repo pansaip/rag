@@ -7,7 +7,6 @@ from pathlib import Path
 from wiki.build import build_wiki
 from wiki.store import WikiStore
 
-
 DOC_A = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
 DOC_B = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
 

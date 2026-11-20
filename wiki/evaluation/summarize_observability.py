@@ -6,8 +6,9 @@ import argparse
 import json
 import math
 import statistics
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_TRACE = PROJECT_ROOT / "data" / "observability" / "chat_traces.jsonl"

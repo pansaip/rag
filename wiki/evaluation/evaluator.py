@@ -9,7 +9,6 @@ from pathlib import Path
 from statistics import mean, median
 from typing import Any
 
-
 LIMITATIONS = [
     "This evaluator does not score semantic answer correctness, completeness, or faithfulness.",
     "Answerability accuracy uses the explicitly supplied predicted_answerable trace label; it does not infer answerability from answer text.",

@@ -24,9 +24,10 @@ import argparse
 import json
 import math
 import sys
-from datetime import datetime, timezone
+from collections.abc import Iterable
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 DEFAULT_INPUT = Path(__file__).resolve().parents[1] / "data" / "observability" / "chat_traces.jsonl"
 OUTCOMES = ("success", "fallback", "error")
@@ -43,10 +44,7 @@ def _parse_ts(value: str | None) -> datetime | None:
 
 
 def _iter_records(input_path: Path) -> Iterable[dict[str, Any]]:
-    if input_path.is_dir():
-        files = sorted(input_path.rglob("*.jsonl"))
-    else:
-        files = [input_path]
+    files = sorted(input_path.rglob("*.jsonl")) if input_path.is_dir() else [input_path]
     for path in files:
         if not path.is_file():
             continue
@@ -81,7 +79,7 @@ def _percentile(values: list[float], pct: float) -> float | None:
 def _bucket_key(ts: datetime, bucket_seconds: int) -> str:
     epoch = ts.timestamp()
     bucket = int(epoch // bucket_seconds) * bucket_seconds
-    return datetime.fromtimestamp(bucket, tz=timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    return datetime.fromtimestamp(bucket, tz=UTC).strftime("%Y-%m-%d %H:%M UTC")
 
 
 def summarize(records: list[dict[str, Any]], *, bucket_seconds: int) -> dict[str, Any]:

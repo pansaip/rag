@@ -1,16 +1,22 @@
-"""SQLite persistence for the document wiki (titled pages and their content).
+"""SQLite persistence for the document wiki.
 
-Pages are stored individually; interlinks are recomputed from each page's
-salient terms on read, so a persisted wiki navigates exactly like a freshly
-built one without storing derived link lists.
+Stores two things per document:
+
+- **pages** — the per-chunk titled pages (retrieval ground truth; interlinks are
+  recomputed from each page's salient terms on read);
+- **articles** — the synthesized, interlinked *wiki articles* shown in the
+  "Built wiki" UI (one row per article, with Markdown, citations, and links).
+  Articles are written by :func:`wiki.article_synthesis.synthesize_articles`
+  and read back verbatim, so the UI is a pure rendering layer.
 """
 
 import json
 import os
 import sqlite3
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Generator
+from typing import Any
 
 
 def _default_path() -> Path:
@@ -40,6 +46,25 @@ class WikiStore:
             )
             connection.execute(
                 "CREATE INDEX IF NOT EXISTS wiki_pages_document ON wiki_pages(document_id)"
+            )
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS wiki_articles (
+                    document_id TEXT NOT NULL,
+                    article_id TEXT NOT NULL,
+                    position INTEGER NOT NULL,
+                    term TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    summary TEXT NOT NULL,
+                    markdown TEXT NOT NULL,
+                    sources TEXT NOT NULL,
+                    links TEXT NOT NULL,
+                    backlinks TEXT NOT NULL,
+                    overview INTEGER NOT NULL DEFAULT 0,
+                    PRIMARY KEY (document_id, article_id)
+                )"""
+            )
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS wiki_articles_position ON wiki_articles(document_id, position)"
             )
 
     @contextmanager
@@ -81,6 +106,64 @@ class WikiStore:
             )
         return len(rows)
 
+    def upsert_articles(self, document_id: str, articles: list[dict[str, Any]]) -> int:
+        """Replace the stored articles for a document and return the count."""
+        document_id = str(document_id or "")
+        if not document_id:
+            return 0
+        rows = [
+            (
+                document_id,
+                str(article.get("article_id", "")),
+                position,
+                str(article.get("term", "")),
+                str(article.get("title", "")),
+                str(article.get("summary", "")),
+                str(article.get("markdown", "")),
+                json.dumps(article.get("sources", []), ensure_ascii=False),
+                json.dumps(article.get("links", []), ensure_ascii=False),
+                json.dumps(article.get("backlinks", []), ensure_ascii=False),
+                1 if article.get("overview") else 0,
+            )
+            for position, article in enumerate(articles)
+            if article.get("article_id")
+        ]
+        with self._connect() as connection:
+            connection.execute("DELETE FROM wiki_articles WHERE document_id = ?", (document_id,))
+            connection.executemany(
+                """INSERT OR REPLACE INTO wiki_articles
+                   (document_id, article_id, position, term, title, summary,
+                    markdown, sources, links, backlinks, overview)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                rows,
+            )
+        return len(rows)
+
+    def get_articles(self, document_id: str) -> list[dict[str, Any]]:
+        """Load a document's articles in display order."""
+        with self._connect() as connection:
+            connection.row_factory = sqlite3.Row
+            rows = connection.execute(
+                "SELECT * FROM wiki_articles WHERE document_id = ? ORDER BY position, article_id",
+                (document_id,),
+            ).fetchall()
+        articles: list[dict[str, Any]] = []
+        for row in rows:
+            articles.append(
+                {
+                    "article_id": str(row["article_id"]),
+                    "term": str(row["term"]),
+                    "title": str(row["title"]),
+                    "summary": str(row["summary"]),
+                    "markdown": str(row["markdown"]),
+                    "sources": json.loads(row["sources"] or "[]"),
+                    "links": json.loads(row["links"] or "[]"),
+                    "backlinks": json.loads(row["backlinks"] or "[]"),
+                    "overview": bool(row["overview"]),
+                }
+            )
+        return articles
+
     def get_wiki(self, document_id: str) -> dict[str, Any]:
         """Load a document's pages and rebuild its interlinks from their terms."""
         with self._connect() as connection:
@@ -119,6 +202,7 @@ class WikiStore:
         return [str(row[0]) for row in rows]
 
     def delete_document(self, document_id: str) -> None:
-        """Remove the stored wiki for one document."""
+        """Remove the stored wiki (pages and articles) for one document."""
         with self._connect() as connection:
             connection.execute("DELETE FROM wiki_pages WHERE document_id = ?", (document_id,))
+            connection.execute("DELETE FROM wiki_articles WHERE document_id = ?", (document_id,))

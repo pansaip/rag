@@ -5,12 +5,15 @@ so the repo pins the retrieval quality it was actually measured at. No network,
 no Qdrant, no LLM.
 """
 
-import json
 import unittest
 from pathlib import Path
 
-from wiki.evaluation.evaluator import evaluate, load_dataset, load_trace, render_markdown
-
+from wiki.evaluation.evaluator import (
+    evaluate,
+    load_dataset,
+    load_trace,
+    render_markdown,
+)
 
 EVAL = Path(__file__).resolve().parents[1] / "evaluation"
 DATASET = EVAL / "thai_dataset.json"

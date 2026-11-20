@@ -9,7 +9,14 @@ import unittest
 
 from wiki.build import build_wiki
 from wiki.navigation import navigate_wiki
-from wiki.tokens import content_terms, latin_words, salient_terms, thai_ngram_counts, thai_runs, word_units
+from wiki.tokens import (
+    content_terms,
+    latin_words,
+    salient_terms,
+    thai_ngram_counts,
+    thai_runs,
+    word_units,
+)
 
 
 def chunk(document_id, page, index, text, filename="paper.pdf"):

@@ -4,13 +4,14 @@ import json
 import os
 import re
 import time
+from collections.abc import Callable
 from functools import lru_cache
-from typing import Any, Callable
+from typing import Any
 
 from openai import (
     APIConnectionError,
-    APITimeoutError,
     APIStatusError,
+    APITimeoutError,
     AuthenticationError,
     OpenAI,
     RateLimitError,
@@ -62,7 +63,12 @@ REQUEST_TIMEOUT_SECONDS = 45.0
 # Qwen 3.8 (multilingual, Thai-capable): low-moderate temperature for grounded,
 # faithful Thai answers. Both are overridable via the environment.
 DEFAULT_TEMPERATURE = 0.7
-DEFAULT_MAX_OUTPUT_TOKENS = 1024
+# The configured model is a *reasoning* model: it emits a separate internal
+# reasoning step that counts against the same output budget as the final answer.
+# A 1024-token budget is almost always consumed by reasoning alone, so the final
+# message comes back empty and the request fails. 4096 leaves headroom for both
+# reasoning and a full Thai answer (verified against the live endpoint).
+DEFAULT_MAX_OUTPUT_TOKENS = 4096
 THAI_CHARACTERS = re.compile("[฀-๿]")
 FLEXIBLE_SOURCE_MARKER = re.compile(r"\[\s*(S\d+)\s*\]", re.IGNORECASE)
 SOURCE_LABEL = re.compile(r"\[S[^\]]*\]")
@@ -201,19 +207,19 @@ def answer_question(
             temperature=_env_float("LLM_TEMPERATURE", DEFAULT_TEMPERATURE),
             max_output_tokens=_env_int("LLM_MAX_OUTPUT_TOKENS", DEFAULT_MAX_OUTPUT_TOKENS),
         )
-    except AuthenticationError as exc:
+    except AuthenticationError:
         record_llm((time.perf_counter_ns() - llm_started) / 1_000_000)
         mark_error("model_error")
         raise _provider_error(401) from None
-    except RateLimitError as exc:
+    except RateLimitError:
         record_llm((time.perf_counter_ns() - llm_started) / 1_000_000)
         mark_error("model_error")
         raise _provider_error(429) from None
-    except (APITimeoutError, TimeoutError) as exc:
+    except (APITimeoutError, TimeoutError):
         record_llm((time.perf_counter_ns() - llm_started) / 1_000_000)
         mark_error("model_timeout")
         raise RAGServiceError(504, "LLM request timed out. Please try again.") from None
-    except APIConnectionError as exc:
+    except APIConnectionError:
         record_llm((time.perf_counter_ns() - llm_started) / 1_000_000)
         mark_error("model_error")
         raise RAGServiceError(503, "Could not connect to the LLM endpoint. Please try again later.") from None
@@ -221,7 +227,7 @@ def answer_question(
         record_llm((time.perf_counter_ns() - llm_started) / 1_000_000)
         mark_error("model_error")
         raise _provider_error(exc.status_code) from None
-    except Exception as exc:
+    except Exception:
         record_llm((time.perf_counter_ns() - llm_started) / 1_000_000)
         mark_error("model_error")
         raise RAGServiceError(502, "The LLM endpoint could not complete the request. Check the model configuration and try again.") from None
@@ -229,6 +235,15 @@ def answer_question(
 
     answer = (getattr(response, "output_text", None) or "").strip()
     if not answer:
+        incomplete = getattr(response, "incomplete_details", None)
+        incomplete_reason = getattr(incomplete, "reason", None) if incomplete is not None else None
+        if incomplete_reason == "max_output_tokens" or str(getattr(response, "status", "")) == "incomplete":
+            mark_error("output_truncated")
+            raise RAGServiceError(
+                502,
+                "The model used its entire output budget on reasoning before writing an answer. "
+                "Increase LLM_MAX_OUTPUT_TOKENS (4096 or more is recommended for this model) and try again.",
+            ) from None
         mark_error("empty_model_response")
         raise RAGServiceError(502, "The LLM endpoint returned no answer. Please try again.")
 

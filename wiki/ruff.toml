@@ -1,0 +1,24 @@
+# Linting for the wiki backend (Python 3.11).
+# Run from this directory:  uvx ruff check .   (or `npm run lint:py`)
+#
+# Rule set is pinned explicitly so the default rule selection of a newer
+# ruff version can't silently change what `lint:py` enforces.
+
+target-version = "py311"
+
+[lint]
+select = [
+    "E4",  # pycodestyle: imports
+    "E7",  # pycodestyle: statement
+    "E9",  # pycodestyle: runtime/syntax errors
+    "F",   # pyflakes
+    "B008",  # function call in default argument (FastAPI idiom excluded below)
+    "I",   # isort (sorted import blocks)
+    "UP",  # pyupgrade (target-version py311 idioms)
+    "SIM", # simplify (e.g. single with-statement)
+    "RUF100",  # unused noqa directives
+]
+
+[lint.per-file-ignores]
+# FastAPI endpoint defaults like `file: File = File(...)` are idiomatic.
+"server.py" = ["B008"]

@@ -13,7 +13,7 @@ Title and salient-term extraction are multilingual (Thai + Latin) via
 """
 
 import re
-from typing import Any, TypedDict
+from typing import Any
 
 try:
     from .tokens import STOP_WORDS, salient_terms, word_units

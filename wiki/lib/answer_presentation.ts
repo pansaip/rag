@@ -108,7 +108,7 @@ function citationDisplayNumbers(answer: string, citations: AnswerCitation[]): Ma
   return numbers;
 }
 
-const INLINE_PATTERN = /\[(S\d+)\]|\[([^\]]+)\]\(([^)]+)\)|\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|\\*([^*]+)\\*|_([^_]+)_|`([^`]+)`/g;
+const INLINE_PATTERN = /\[(S\d+)\]|\[([^\]]+)\]\(([^)]+)\)|\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|\*([^*]+)\*|_([^_]+)_|`([^`]+)`/g;
 
 const MAX_CITABLE_SPAN_CHARS = 400;
 
@@ -237,7 +237,7 @@ function parseInline(value: string, bySource: Map<string, AnswerCitation>, numbe
   return parts;
 }
 
-function parseAnswerMarkdown(answer: string, citations: AnswerCitation[]): AnswerBlock[] {
+export function parseAnswerMarkdown(answer: string, citations: AnswerCitation[]): AnswerBlock[] {
   const bySource = new Map<string, AnswerCitation>();
   for (const citation of citations) if (!bySource.has(citation.source_id)) bySource.set(citation.source_id, citation);
   const numbers = citationDisplayNumbers(answer, citations);

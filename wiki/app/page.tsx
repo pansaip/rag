@@ -18,7 +18,8 @@ import {
 } from "@/lib/api";
 import { citationNavigationTarget } from "@/lib/citations";
 import { AnswerPresentation } from "@/lib/answer_presentation";
-import { WikiPageView } from "./WikiPage";
+import { WikiArticleView } from "./WikiArticle";
+import { WikiGraphView } from "./WikiGraphView";
 
 const PdfViewer = dynamic(() => import("./PdfViewer"), {
   ssr: false,
@@ -91,6 +92,8 @@ export default function Home() {
   const [wikiData, setWikiData] = useState<DocumentWiki | null>(null);
   const [wikiLoading, setWikiLoading] = useState(false);
   const [wikiError, setWikiError] = useState("");
+  const [wikiView, setWikiView] = useState<"articles" | "graph">("articles");
+  const [activeArticleId, setActiveArticleId] = useState("overview");
 
   useEffect(() => {
     try {
@@ -245,10 +248,18 @@ export default function Home() {
     setCitationTarget(citationNavigationTarget(citation, crypto.randomUUID()));
   }
 
+  // When a graph node is clicked, switch to the articles view and select it.
+  function openWikiArticle(articleId: string) {
+    setActiveArticleId(articleId);
+    setWikiView("articles");
+  }
+
   async function openWiki(document: SessionDocument) {
     setWikiFor(document);
     setWikiData(null);
     setWikiError("");
+    setWikiView("articles");
+    setActiveArticleId("overview");
     setWikiLoading(true);
     try {
       const wiki = await fetchDocumentWiki(document.document_id);
@@ -265,6 +276,7 @@ export default function Home() {
     setWikiData(null);
     setWikiError("");
     setWikiLoading(false);
+    setWikiView("articles");
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -408,18 +420,55 @@ export default function Home() {
         </section>
       </div>}
       {wikiFor && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeWiki(); }}>
-        <section role="dialog" aria-modal="true" aria-labelledby="wiki-modal-title" className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-          <div className="flex items-start justify-between gap-4 border-b border-[#edeee9] px-5 py-4">
+        <section role="dialog" aria-modal="true" aria-labelledby="wiki-modal-title" className="flex max-h-[90vh] w-full flex-col overflow-hidden rounded-2xl bg-white shadow-2xl max-w-5xl">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#edeee9] px-5 py-4">
             <div className="min-w-0">
               <h2 id="wiki-modal-title" className="text-base font-semibold text-[#30332f]">Built wiki</h2>
-              <p className="mt-0.5 truncate text-xs text-[#858a82]">{wikiFor.filename} · {wikiFor.chunk_count} chunks</p>
+              <p className="mt-0.5 truncate text-xs text-[#858a82]">{wikiFor.filename} · synthesized from {wikiFor.chunk_count} pages</p>
             </div>
-            <button type="button" aria-label="Close wiki" onClick={closeWiki} className="shrink-0 rounded-lg px-3 py-1.5 text-sm text-[#666a62] hover:bg-[#f3f4f0]">Close</button>
+            <div className="flex items-center gap-2">
+              {wikiData && !wikiLoading && (
+                <div role="tablist" aria-label="Wiki view" className="flex rounded-lg border border-[#e1e5de] p-0.5 text-xs">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={wikiView === "articles"}
+                    onClick={() => setWikiView("articles")}
+                    className={`rounded-md px-2.5 py-1 font-medium transition ${wikiView === "articles" ? "bg-[#244a36] text-white" : "text-[#4a4e47] hover:bg-[#f3f4f0]"}`}
+                  >
+                    Articles
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={wikiView === "graph"}
+                    onClick={() => setWikiView("graph")}
+                    className={`rounded-md px-2.5 py-1 font-medium transition ${wikiView === "graph" ? "bg-[#244a36] text-white" : "text-[#4a4e47] hover:bg-[#f3f4f0]"}`}
+                  >
+                    Graph
+                  </button>
+                </div>
+              )}
+              <button type="button" aria-label="Close wiki" onClick={closeWiki} className="shrink-0 rounded-lg px-3 py-1.5 text-sm text-[#666a62] hover:bg-[#f3f4f0]">Close</button>
+            </div>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-5">
-            {wikiLoading && <div className="flex items-center gap-3 py-8 text-sm text-[#777a73]"><span className="size-4 animate-spin rounded-full border-2 border-[#d7e2d7] border-t-[#4c7957]" />Loading the built wiki…</div>}
+            {wikiLoading && <div className="flex flex-col items-center gap-3 py-10 text-sm text-[#777a73]"><span className="size-5 animate-spin rounded-full border-2 border-[#d7e2d7] border-t-[#4c7957]" />Building the wiki — synthesizing articles from the document&rsquo;s concepts… <span className="text-[11px] text-[#9a9c96]">This takes a moment the first time; it is then cached.</span></div>}
             {wikiError && <p role="alert" className="flex gap-2 rounded-lg bg-[#fff4f1] px-3 py-2 text-sm leading-6 text-[#a64735]"><Icon name="alert" className="mt-1 size-4 shrink-0" />{wikiError}</p>}
-            {wikiData && !wikiLoading && <div lang="th" spellCheck={false}><WikiPageView wiki={wikiData} /></div>}
+            {wikiData && !wikiLoading && wikiView === "articles" && (
+              <div lang="th" spellCheck={false}>
+                <WikiArticleView
+                  wiki={wikiData}
+                  filename={wikiFor.filename}
+                  activeArticleId={activeArticleId}
+                  onSelectArticle={setActiveArticleId}
+                  onCitationClick={(citation) => { closeWiki(); navigateToCitation(citation); }}
+                />
+              </div>
+            )}
+            {wikiData && !wikiLoading && wikiView === "graph" && (
+              <div lang="th" spellCheck={false}><WikiGraphView wiki={wikiData} onOpenArticle={openWikiArticle} /></div>
+            )}
           </div>
         </section>
       </div>}

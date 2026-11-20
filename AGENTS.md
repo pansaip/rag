@@ -54,9 +54,9 @@ at `<app>/.env.example`. The wiki is configured for **Qwen 3.8**
 
 ## LLMOps
 
-Each workspace has opt-in, privacy-conscious LLMOps (see `wiki/OBSERVABILITY.md`
-and the equivalents): local metadata-only JSONL chat traces (off by default,
-gated on `<APP>_ENABLE_OBSERVABILITY`), an offline evaluator, an offline trace
+Each workspace has privacy-conscious LLMOps (see `wiki/OBSERVABILITY.md` and the
+equivalents): local metadata-only JSONL chat traces (on by default, opt out with
+`<APP>_ENABLE_OBSERVABILITY=0`), an offline evaluator, an offline trace
 summarizer, a read-only retrieval collector, and (wiki) an offline trend report.
 Traces never store questions, answers, passages, filenames, document IDs, or
 credentials.
@@ -66,6 +66,10 @@ credentials.
 - Python: type hints on public functions, `from __future__ import annotations`,
   and the repo's `try: from .x import ... except (ImportError, ValueError): from x import ...`
   pattern so modules work both as a package and standalone.
+- Lint (wiki backend): `ruff` with a pinned rule set in `wiki/ruff.toml` — run
+  `uvx ruff check wiki/` or `npm run lint:py` from `wiki/`. Keep it clean; the
+  rule selection is pinned there deliberately so a newer ruff default can't
+  silently change what lint enforces.
 - Frontend: functional React, Tailwind utility classes, `@/` path alias.
 - Keep retrieval logic deterministic and dependency-free where possible so it is
   reproducible and offline-testable.

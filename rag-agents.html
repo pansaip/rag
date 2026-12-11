@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RAG Project — Three AI Agents</title>
+<style>
+  body {
+    margin: 0;
+    padding: 2rem;
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: #0f172a;
+    color: #e2e8f0;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  h1 {
+    font-size: 1.6rem;
+    font-weight: 600;
+    margin: 0 0 0.25rem;
+  }
+  h2 {
+    font-size: 1.2rem;
+    font-weight: 600;
+    margin: 2.5rem 0 0.5rem;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid #334155;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  h2 .badge {
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+  }
+  .badge.vani   { background: #14532d; color: #86efac; }
+  .badge.hybrid { background: #1e3a8a; color: #93c5fd; }
+  .badge.wiki   { background: #581c87; color: #d8b4fe; }
+  p.sub {
+    margin: 0 0 1.5rem;
+    color: #94a3b8;
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+  p.lead {
+    margin: 0 0 1.25rem;
+    color: #cbd5e1;
+    font-size: 0.95rem;
+    line-height: 1.6;
+  }
+  .diagram {
+    background: #1e293b;
+    border-radius: 12px;
+    padding: 1.5rem;
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
+    overflow-x: auto;
+    margin-bottom: 1rem;
+  }
+  .legend {
+    margin-top: 0.75rem;
+    font-size: 0.85rem;
+    color: #94a3b8;
+    line-height: 1.5;
+  }
+  code {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 4px;
+    padding: 0.05rem 0.35rem;
+    font-size: 0.82em;
+    color: #7dd3fc;
+    font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  }
+  .toc {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+  }
+  .toc a {
+    color: #e2e8f0;
+    text-decoration: none;
+    font-size: 0.85rem;
+    padding: 0.4rem 0.8rem;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    background: #1e293b;
+  }
+  .toc a:hover { border-color: #475569; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+</head>
+<body>
+  <h1>RAG Project — Three AI Agents</h1>
+  <p class="sub">
+    A monorepo of three independent document-chat RAG applications, each with a
+    FastAPI backend and a Next.js frontend. They differ in <strong>how they retrieve
+    evidence</strong> before grounding an answer: <strong>vani</strong> searches a flat
+    dense-vector index, <strong>hybrid</strong> fuses vectors with a knowledge graph via
+    Reciprocal Rank Fusion, and <strong>wiki</strong> navigates a synthesized,
+    interlinked wiki.
+  </p>
+
+  <nav class="toc">
+    <a href="#overview">Overview</a>
+    <a href="#vani">Vanilla (vani)</a>
+    <a href="#hybrid">Hybrid</a>
+    <a href="#wiki">LLM Wiki</a>
+  </nav>
+
+  <!-- ============ OVERVIEW ============ -->
+  <h2 id="overview">Overview — shared shape, different retrieval</h2>
+  <div class="diagram">
+    <pre class="mermaid">
+flowchart LR
+    U(["User in Next.js UI"])
+
+    subgraph COMMON["Common backbone (all three agents)"]
+        direction LR
+        UP["Upload PDF"] --> ING["Ingestion<br/>extract + chunk"]
+        LLM["LLM<br/>grounded answer<br/>with citations"]
+    end
+
+    subgraph RETRIEVAL["Retrieval strategy (differs per agent)"]
+        direction LR
+        V["<b>vani</b><br/>flat dense vectors"]
+        H["<b>hybrid</b><br/>vectors + graph<br/>+ RRF fusion"]
+        W["<b>wiki</b><br/>navigate wiki<br/>+ vector augment"]
+    end
+
+    U --> UP
+    ING --> RETRIEVAL
+    RETRIEVAL -- "top evidence" --> LLM
+    LLM -- "answer + source markers" --> U
+
+    classDef agent fill:#1e293b,stroke:#475569,color:#e2e8f0;
+    class V,H,W agent;
+    </pre>
+  </div>
+  <div class="legend">
+    <strong>Shared deployment.</strong> All three run from a single Docker Compose
+    stack (<code>compose.yaml</code>): each app is a FastAPI backend + Next.js frontend
+    on its own ports — <code>vani</code> web :3000 / api :8000, <code>hybrid</code>
+    web :3010 / api :8001, <code>wiki</code> web :3020 / api :8002. Every app calls the
+    same OpenAI-compatible endpoint: <strong>Qwen 3.8</strong>
+    (<code>ptm-qwen-3.8-27b-vv</code>) for answers and
+    <code>vllm-BAAI/bge-m3</code> (1024-d) for embeddings. State is local per app
+    (embedded Qdrant for vectors, SQLite for documents / graph / wiki) and persisted in
+    named volumes — no external database service.
+  </div>
+
+  <!-- ============ VANI ============ -->
+  <h2 id="vani"><span class="badge vani">Agent 1</span> Vani — Vanilla RAG</h2>
+  <p class="lead">
+    The baseline agent. It indexes document chunks as dense vectors in Qdrant and, at
+    query time, retrieves the nearest chunks by embedding similarity. A single flat
+    retrieval path — no graph, no wiki. Code lives under
+    <code>vani/api/rag/vanilla/</code>; embeddings run through the remote
+    <code>vllm-BAAI/bge-m3</code> endpoint (no local model). Backend:
+    <code>api/main.py</code> (FastAPI, port 8000).
+  </p>
+  <div class="diagram">
+    <pre class="mermaid">
+flowchart TB
+    subgraph INDEX["Indexing (on upload)"]
+        direction TB
+        P1["Upload PDF (≤ 10 MB)"] --> S1["Store original<br/>pdf_storage.py"]
+        S1 --> E1["Extract embedded text<br/>ingestion.py"]
+        E1 --> C1["Chunk with source metadata"]
+        C1 --> V1["Embed chunks<br/>bge-m3 (remote endpoint)"]
+        V1 --> Q1[("Qdrant collection<br/>dense vectors")]
+    end
+
+    subgraph QUERY["Query (AI Answer / Search Sources)"]
+        direction TB
+        Q["User question"] --> EV["Embed question"]
+        EV --> RS["Dense vector search<br/>top-k nearest chunks"]
+        RS --> SEL{"Mode?"}
+        SEL -- "Search Sources" --> CH["Return chunks +<br/>similarity scores"]
+        SEL -- "AI Answer" --> CTX["Build prompt from<br/>retrieved chunks"]
+        CTX --> A1["LLM grounded answer<br/>+ citation excerpts"]
+    end
+
+    Q1 --> RS
+    A1 --> R1["Answer + source markers"]
+
+    classDef idx fill:#14532d33,stroke:#22c55e,color:#e2e8f0;
+    classDef q fill:#0f172a,stroke:#475569,color:#e2e8f0;
+    class P1,S1,E1,C1,V1,Q1 idx;
+    class Q,RS,CTX,A1,R1 q;
+    </pre>
+  </div>
+  <div class="legend">
+    <strong>One flat retrieval path.</strong> Evidence = the densest-matching chunks.
+    The user can inspect raw chunks + scores (<code>Search Sources</code>) or get a
+    grounded answer with inline citations (<code>AI Answer</code>).
+  </div>
+
+  <!-- ============ HYBRID ============ -->
+  <h2 id="hybrid"><span class="badge hybrid">Agent 2</span> Hybrid RAG</h2>
+  <p class="lead">
+    Two retrieval paths running in parallel — <strong>dense vectors</strong> and a
+    <strong>deterministic knowledge graph</strong> — whose ranked results are merged with
+    <strong>Reciprocal Rank Fusion (RRF)</strong>. Entity–relation extraction is
+    deterministic (no model), so the graph is reproducible and offline-testable.
+    Fusion and orchestration live in <code>fusion/rank.py</code> and
+    <code>pipeline.py</code>; the backend is <code>server.py</code> (port 8001).
+  </p>
+  <div class="diagram">
+    <pre class="mermaid">
+flowchart TB
+    subgraph INDEX["Indexing (on upload)"]
+        direction TB
+        P2["Upload PDF"] --> E2["Extract + chunk<br/>ingestion.py"]
+        E2 --> VPATH["Vector path<br/>vector/store.py"]
+        E2 --> GPATH["Graph path<br/>graph/extraction.py"]
+        VPATH --> VQ[("Qdrant<br/>dense vectors")]
+        GPATH --> EX["Entity–relation extraction<br/>(deterministic)"]
+        EX --> GS[("SQLite graph<br/>graph/store.py")]
+    end
+
+    subgraph QUERY["Query — dual retrieval + fusion"]
+        direction TB
+        Q2["User question"] --> RV["Vector retrieval<br/>vector/retrieval.py"]
+        Q2 --> RG["Graph retrieval<br/>entity-based chunk retrieval<br/>graph/retrieval.py"]
+        RV --> FUSION["Reciprocal Rank Fusion<br/>fusion/rank.py<br/>merge + dedupe ranked candidates"]
+        RG --> FUSION
+        FUSION --> CTX2["pipeline.py coordinates<br/>top fused evidence"]
+        CTX2 --> A2["Qwen grounded answer<br/>with citations"]
+    end
+
+    VQ --> RV
+    GS --> RG
+    A2 --> R2["Answer + source markers"]
+
+    classDef idx fill:#1e3a8a33,stroke:#3b82f6,color:#e2e8f0;
+    classDef q fill:#0f172a,stroke:#475569,color:#e2e8f0;
+    class P2,E2,VPATH,GPATH,EX,VQ,GS idx;
+    class Q2,FUSION,CTX2,A2,R2 q;
+    </pre>
+  </div>
+  <div class="legend">
+    <strong>Two independent ranked lists, fused by rank not by score.</strong> RRF
+    scores each candidate by how highly each path ranked it
+    (<code>1 / (k + rank)</code>), so a chunk that both the vector search and the graph
+    surface climbs the merged ranking. Deduplication keeps one copy per unique chunk.
+  </div>
+
+  <!-- ============ WIKI ============ -->
+  <h2 id="wiki"><span class="badge wiki">Agent 3</span> LLM Wiki</h2>
+  <p class="lead">
+    The most structured agent. Each indexed chunk becomes a titled, interlinked
+    <strong>wiki page</strong> (built deterministically); pages that recur around the
+    same salient terms are grouped into <strong>concepts</strong>, and the LLM writes one
+    encyclopedic <strong>Markdown article per concept</strong> plus a document overview
+    (cited, interlinked, with backlinks — a semantic knowledge graph). Retrieval
+    <strong>navigates</strong> the wiki (page-title matches weigh most), then dense
+    vectors fill in anything navigation missed. Navigation is
+    <strong>Thai-capable</strong> (a shared Latin-word + Thai character-n-gram unit
+    space in <code>tokens.py</code>), and when no document is pinned the per-document
+    navigation rankings are <strong>fused with RRF</strong>
+    (<code>_reciprocal_rank_fuse</code>, <code>RRF_K=60</code>) so the top pages are
+    order-independent. Backend: <code>server.py</code> (host port 8002 under Compose),
+    Qwen 3.8 LLM. It is measured on a real Thai golden set with a committed,
+    offline-guarded retrieval baseline (<code>page_hit_rate_at_k = 1.0</code>, wiki path
+    on top).
+  </p>
+  <div class="diagram">
+    <pre class="mermaid">
+flowchart TB
+    subgraph BUILD["Build (deterministic, no model)"]
+        direction TB
+        P3["Upload PDF"] --> E3["Extract + chunk<br/>ingestion.py"]
+        E3 --> PG["Titled wiki page per chunk<br/>interlinked by salient terms<br/>build.py"]
+        PG --> VT[("Qdrant<br/>wiki_documents")]
+    end
+
+    subgraph SYNTH["Synthesize (lazy, on first open)"]
+        direction TB
+        GRP["Group pages into concepts<br/>by recurring salient terms"]
+        ART["LLM writes one Markdown article<br/>per concept + overview<br/>article_synthesis.py"]
+        BL["Interlink articles + backlinks<br/>&rarr; semantic knowledge graph"]
+        GRP --> ART --> BL
+    end
+
+    subgraph NAV["Navigate + Augment + Answer"]
+        direction TB
+        Q3["User question<br/>(Thai or English)"] --> SCORE["Score pages: title &gt; terms &gt; body<br/>multilingual via tokens.py<br/>navigation.py"]
+        SCORE --> RDF{"no doc pinned,<br/>multiple docs?"}
+        RDF -- "yes: fuse per-doc rankings<br/>(RRF, RRF_K=60)" --> AUG
+        RDF -- "single doc: keep order" --> AUG
+        AUG["Augment: navigated pages lead,<br/>dense vector search fills gaps<br/>pipeline.py"]
+        AUG --> A3["LLM grounded answer<br/>[S1]-style source markers<br/>qa.py"]
+    end
+
+    PG --> GRP
+    VT --> AUG
+    A3 --> R3["Answer + clickable PDF citations<br/>+ Built-wiki reader / article graph"]
+
+    classDef build fill:#581c8733,stroke:#a855f7,color:#e2e8f0;
+    classDef q fill:#0f172a,stroke:#475569,color:#e2e8f0;
+    class P3,E3,PG,GRP,ART,BL,VT build;
+    class Q3,SCORE,AUG,A3,R3 q;
+    </pre>
+  </div>
+  <div class="legend">
+    <strong>Retrieval = navigating a structure, not just a vector index.</strong>
+    Page titles are the strongest relevance signal; a deterministic fallback still
+    assembles a citable article if no LLM is configured, so the wiki is always
+    populated and fully testable offline. The UI adds a searchable article directory,
+    rendered Markdown with clickable citations, "See also" links + backlinks, and a
+    force-directed semantic graph.
+  </div>
+
+<script>
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: 'dark',
+    flowchart: { curve: 'basis', useMaxWidth: true },
+    themeVariables: {
+      primaryColor: '#334155',
+      primaryTextColor: '#e2e8f0',
+      primaryBorderColor: '#475569',
+      lineColor: '#64748b',
+      secondaryColor: '#1e3a5f',
+      tertiaryColor: '#0f2540'
+    }
+  });
+</script>
+</body>
+</html>

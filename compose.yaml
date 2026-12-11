@@ -3,7 +3,8 @@
 # Each app is a self-contained FastAPI backend + Next.js frontend that talks to
 # the shared OpenAI-compatible LLM/embedding endpoints configured in its own
 # .env file. All vector/document state is local (embedded Qdrant + SQLite) and
-# is persisted in named volumes — no external database service is required.
+# is persisted in the repo's per-app data/ folders (bind-mounted into the
+# containers) — no external database service is required.
 #
 #   docker compose up --build
 #
@@ -34,8 +35,7 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      - vani-data:/app/vani/data
-      - vani-rag-data:/app/vani/api/rag/data
+      - ./vani/data:/app/vani/data
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3).status==200 else 1)"]
       interval: 15s
@@ -74,7 +74,7 @@ services:
     ports:
       - "8001:8000"
     volumes:
-      - hybrid-data:/app/hybrid/data
+      - ./hybrid/data:/app/hybrid/data
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3).status==200 else 1)"]
       interval: 15s
@@ -114,7 +114,7 @@ services:
     ports:
       - "8002:8000"
     volumes:
-      - wiki-data:/app/wiki/data
+      - ./wiki/data:/app/wiki/data
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3).status==200 else 1)"]
       interval: 15s
@@ -136,9 +136,3 @@ services:
     ports:
       - "3020:3000"
     restart: unless-stopped
-
-volumes:
-  vani-data:
-  vani-rag-data:
-  hybrid-data:
-  wiki-data:

@@ -124,8 +124,8 @@ textarea {
   position: absolute;
   z-index: 2;
   border-radius: 2px;
-  background: rgb(255 216 86 / 42%);
-  box-shadow: 0 0 0 1px rgb(190 139 17 / 30%);
+  background: rgb(255 216 86 / 22%);
+  box-shadow: 0 0 0 1px rgb(190 139 17 / 22%);
   pointer-events: none;
 }
 

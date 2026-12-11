@@ -60,26 +60,31 @@
 <body>
   <h1>RAG Project — MCP Architecture</h1>
   <p class="sub">
-     An MCP host (e.g. Claude Code / any MCP client) connects to two
-     read-only, stdio MCP servers: the <strong>Document MCP</strong>
-     (<code>docmcp/</code>), which indexes and serves the monorepo's
-     <code>.md</code>, <code>.txt</code> and <code>.pdf</code> documents, and the
-     <strong>PostgreSQL MCP</strong> (<code>pgmcp/</code>), which exposes an external
-     PostgreSQL database for schema exploration and read-only queries.
+    An MCP host (e.g. Claude Code / any MCP client) connects to two
+    read-only, stdio MCP servers registered in the host's
+    <code>.claude.json</code>: the <strong>Document MCP</strong>
+    (<code>docmcp/</code>, registered as <code>rag-documents</code>), which
+    indexes and serves the monorepo's <code>.md</code>, <code>.txt</code> and
+    <code>.pdf</code> documents, and the <strong>PostgreSQL MCP</strong>
+    (<code>pgmcp/</code>, registered as <code>rag-postgres</code>), which exposes
+    an external PostgreSQL database for schema exploration and read-only
+    queries. Each server runs in its own venv (<code>docmcp/.venv</code>,
+    <code>pgmcp/.venv</code>); the host points <code>PYTHONPATH</code> at the
+    repository root so <code>python -m &lt;pkg&gt;.server</code> resolves.
   </p>
 
   <div class="diagram">
     <pre class="mermaid">
 flowchart TB
-    CLIENT(["MCP Client / Host<br/>Claude Code · any MCP client"])
+    CLIENT(["MCP Client / Host<br/>Claude Code · any MCP client<br/>servers: rag-documents · rag-postgres"])
 
-    subgraph MCP["Document MCP  (docmcp/)"]
+    subgraph MCP["Document MCP  (docmcp/ · rag-documents)"]
         direction TB
-        SRV["MCP server<br/>stdio · JSON-RPC"]
+        SRV["MCP server<br/>stdio · JSON-RPC<br/>FastMCP (mcp SDK ≥ 2.0)"]
         T1["list_documents<br/>all doc paths"]
-        T2["search_documents<br/>full-text · ranked + snippets"]
+        T2["search_documents<br/>deterministic full-text<br/>ranked + snippets"]
         T3["read_document<br/>full text by repo-relative path"]
-        C["read-only<br/>.md .txt .pdf only<br/>path-escape rejected"]
+        C["read-only<br/>.md .txt .pdf only<br/>PDF via PyMuPDF<br/>path-escape rejected"]
         SRV --- T1
         SRV --- T2
         SRV --- T3
@@ -94,20 +99,20 @@ flowchart TB
         DOCS["docs/ (shared)"]
     end
 
-    subgraph PG["PostgreSQL MCP  (pgmcp/)"]
+    subgraph PG["PostgreSQL MCP  (pgmcp/ · rag-postgres)"]
         direction TB
-        PSRV["MCP server<br/>stdio · JSON-RPC"]
+        PSRV["MCP server<br/>stdio · JSON-RPC<br/>FastMCP (mcp SDK ≥ 2.0)<br/>driver: pg8000 (pure Python)"]
         PT1["list_schemas · list_tables"]
         PT2["describe_table · sample_rows"]
         PT3["run_query · explain_query"]
-        PGC["read-only<br/>BEGIN READ ONLY per query<br/>+ sqlguard"]
+        PGC["read-only<br/>BEGIN READ ONLY per statement<br/>+ sqlguard (SELECT / WITH / TABLE)<br/>statement_timeout = 30 s"]
         PSRV --- PT1
         PSRV --- PT2
         PSRV --- PT3
         PSRV --- PGC
     end
 
-    PGDB[("PostgreSQL<br/>via PG_DATABASE_URL")]
+    PGDB[("PostgreSQL<br/>rag database (localhost:5432)<br/>via PG_DATABASE_URL<br/>user rag_ro — read-only role")]
 
     CLIENT -- "MCP protocol (stdio)" --> MCP
     CLIENT -- "MCP protocol (stdio)" --> PG
@@ -117,43 +122,69 @@ flowchart TB
   </div>
 
   <div class="legend">
-    <strong>Document MCP</strong> (<code>docmcp/</code>) is read-only and restricted to
-    <code>.md</code>, <code>.txt</code> and <code>.pdf</code> files under the repository
-    root. It exposes three tools:
+    <strong>Document MCP</strong> (<code>docmcp/</code>, registered as
+    <code>rag-documents</code>) is read-only and restricted to
+    <code>.md</code>, <code>.txt</code> and <code>.pdf</code> files under the
+    repository root. It exposes three tools:
     <code>list_documents</code> (every doc path),
-    <code>search_documents</code> (deterministic word-frequency full-text search with
-    snippets), and <code>read_document</code> (full text of one file by repo-relative
-    path). Path traversal outside the root and other file types are rejected.<br>
+    <code>search_documents</code> (deterministic word-frequency full-text
+    search — hits ranked by total query-term occurrences, ties broken by
+    path — each with up to three 300-char line snippets), and
+    <code>read_document</code> (full text of one file by repo-relative path).
+    Path traversal outside the root and other file types are rejected. Each
+    app's <code>data/</code> directory (user uploads, observability output) is
+    excluded so runtime documents never enter the repo-docs index.
+    Markdown/text are decoded directly (utf-8 → utf-16 → latin-1, CRLF
+    normalized); PDFs are extracted page-by-page with
+    <code>pymupdf</code> (required only to read PDFs).
     It walks the tree on every call (no stale cache) and speaks MCP over
-    <strong>stdio</strong>, so it is launched by an MCP host rather than talked to
-    directly: <code>python -m docmcp.server</code> (from the repository root).
+    <strong>stdio</strong> on FastMCP (<code>mcp</code> SDK ≥ 2.0), so it is
+    launched by an MCP host rather than talked to directly:
+    <code>python -m docmcp.server</code> with <code>PYTHONPATH</code> set to
+    the repository root (the host config has no <code>cwd</code> field —
+    stdio server configs drop it silently).
   </div>
 
   <div class="legend">
-    <strong>PostgreSQL MCP</strong> (<code>pgmcp/</code>) is read-only and lets an MCP
-    client explore a PostgreSQL schema and run read-only SQL. It exposes six tools:
-    <code>list_schemas</code>, <code>list_tables</code> (row estimates + sizes),
-    <code>describe_table</code> (columns, keys, constraints, indexes),
-    <code>sample_rows</code>, <code>run_query</code> (any read-only
-    <code>SELECT</code>/<code>WITH</code>/<code>TABLE</code>), and
-    <code>explain_query</code> (execution plan, optional <code>ANALYZE</code>).
-    Read-only is enforced in layers: every statement runs inside an explicit
-    <code>BEGIN READ ONLY</code> transaction (PostgreSQL refuses writes with
-    SQLSTATE <code>25006</code>), and free-form queries additionally pass
-    <code>pgmcp/sqlguard.py</code> (one statement, no <code>;</code>, no
-    <code>COPY</code>, no DML/DDL). The target database is selected with
-    <code>PG_DATABASE_URL</code>; the driver is <code>pg8000</code> (pure Python).
-    Launched like the Document MCP: <code>python -m pgmcp.server</code> from the
+    <strong>PostgreSQL MCP</strong> (<code>pgmcp/</code>, registered as
+    <code>rag-postgres</code>) is read-only and lets an MCP client explore a
+    PostgreSQL schema and run read-only SQL. It exposes six tools:
+    <code>list_schemas</code>, <code>list_tables</code> (row estimates +
+    sizes), <code>describe_table</code> (columns, keys, constraints,
+    indexes), <code>sample_rows</code> (≤ 500 rows),
+    <code>run_query</code> (any read-only <code>SELECT</code>/<code>WITH</code>/<code>TABLE</code>,
+    ≤ 1000 rows), and <code>explain_query</code> (execution plan, optional
+    <code>ANALYZE, BUFFERS</code>). Read-only is enforced in layers: every
+    statement runs inside its own explicit <code>BEGIN READ ONLY</code>
+    transaction (PostgreSQL refuses writes with SQLSTATE <code>25006</code>,
+    server-enforced regardless of the client driver — a session-level
+    <code>default_transaction_read_only</code> pin is <em>not</em> a wall, so
+    the guard is per-query), free-form queries additionally pass
+    <code>pgmcp/sqlguard.py</code> (sqlparse: one statement, no
+    <code>;</code> stacking, no <code>COPY</code>, no DML/DDL,
+    <code>TABLE</code> limited to an optional <code>LIMIT</code>), and the
+    target role (<code>rag_ro</code>) is a read-only role in the database
+    itself. A 30 s <code>statement_timeout</code> is set on the connection.
+    The target database is selected with <code>PG_DATABASE_URL</code>
+    (passed in the host's server env); the driver is <code>pg8000</code>
+    (pure Python) because psycopg's native libpq DLL is blocked by this
+    machine's signed-binary policy. A single connection is opened lazily on
+    the first tool call and re-created if the server closes it, so a network
+    blip never kills the session. Launched like the Document MCP:
+    <code>python -m pgmcp.server</code> with <code>PYTHONPATH</code> at the
     repository root.
   </div>
 
   <div class="note">
-    The two MCP servers are independent nodes: the <strong>Document MCP</strong> reads
-    the repository's local files, while the <strong>PostgreSQL MCP</strong> reads an
-    external PostgreSQL database supplied via <code>PG_DATABASE_URL</code> (the apps
-    themselves keep vector/document state local — embedded Qdrant for vectors, SQLite
-    for documents / graph / wiki — so the PostgreSQL MCP is optional and only active
-    when a <code>PG_DATABASE_URL</code> is configured).
+    The two MCP servers are independent nodes: the <strong>Document MCP</strong>
+    reads the repository's local files, while the <strong>PostgreSQL MCP</strong>
+    reads an external PostgreSQL database supplied via
+    <code>PG_DATABASE_URL</code> — the <code>rag</code> database with a
+    dedicated read-only <code>rag_ro</code> role. The web apps themselves
+    keep vector/document state local — embedded Qdrant for vectors, SQLite
+    for documents / graph / wiki (see <code>compose.yaml</code>, stack
+    <code>rag</code>) — so the PostgreSQL MCP is optional and only active
+    when a <code>PG_DATABASE_URL</code> is configured.
   </div>
 
 <script>
